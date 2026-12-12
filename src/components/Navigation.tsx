@@ -94,7 +94,7 @@ export function Sidebar() {
           {(!isCollapsed || isMobileOpen) && (
             <Link to="/learn" className="flex items-center gap-3 overflow-hidden group/logo">
               {/* KH Learn Logo Image */}
-              <img src="/kh-learn-logo.png" className="w-11 h-11 rounded-2xl object-cover shadow-lg transition-transform duration-200 group-hover/logo:scale-110" alt="KH Learn Logo" />
+              <img src="/kh-learn-logo.png" className="w-11 h-11 rounded-2xl object-cover shadow-lg ring-1 ring-black/5 dark:ring-white/15 transition-transform duration-200 group-hover/logo:scale-110" alt="KH Learn Logo" />
               <div className="flex flex-col leading-tight">
                 <span className="text-lg font-black whitespace-nowrap tracking-tight"
                   style={{
@@ -110,7 +110,7 @@ export function Sidebar() {
           {/* Mini logo when collapsed on desktop */}
           {isCollapsed && !isMobileOpen && (
             <Link to="/learn" className="group/logo">
-              <img src="/kh-learn-logo.png" className="w-11 h-11 rounded-2xl object-cover shadow-lg transition-transform duration-200 group-hover/logo:scale-110" alt="KH Learn Logo" />
+              <img src="/kh-learn-logo.png" className="w-11 h-11 rounded-2xl object-cover shadow-lg ring-1 ring-black/5 dark:ring-white/15 transition-transform duration-200 group-hover/logo:scale-110" alt="KH Learn Logo" />
             </Link>
           )}
           <button

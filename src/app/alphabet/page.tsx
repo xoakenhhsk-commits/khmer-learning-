@@ -26,7 +26,7 @@ export default function AlphabetPage() {
 
   // Initialize Quiz
   const startQuiz = () => {
-    const dataSource = tab === "consonants" ? khmerConsonants : khmerVowels;
+    const dataSource: (KhmerConsonant | KhmerVowel)[] = tab === "consonants" ? khmerConsonants : khmerVowels;
     const shuffled = shuffleArray(dataSource).slice(0, 10); // 10 questions per quiz
     setQuizQuestions(shuffled);
     setCurrentIndex(0);
@@ -36,7 +36,7 @@ export default function AlphabetPage() {
   };
 
   const generateOptions = (correctChar: KhmerConsonant | KhmerVowel) => {
-    const dataSource = tab === "consonants" ? khmerConsonants : khmerVowels;
+    const dataSource: (KhmerConsonant | KhmerVowel)[] = tab === "consonants" ? khmerConsonants : khmerVowels;
     const others = dataSource.filter(c => c.id !== correctChar.id);
     const wrongOptions = shuffleArray(others).slice(0, 3);
     setOptions(shuffleArray([correctChar, ...wrongOptions]));

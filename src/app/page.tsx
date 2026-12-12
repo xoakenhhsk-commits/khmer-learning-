@@ -38,7 +38,7 @@ export default function HomePage() {
       {/* Header */}
       <header className="flex items-center justify-between px-6 py-4 max-w-6xl mx-auto relative z-10">
         <div className="flex items-center gap-2">
-          <img src="/kh-learn-logo.png" className="w-9 h-9 rounded-xl object-cover shadow-md" alt="KH Learn Logo" />
+          <img src="/kh-learn-logo.png" className="w-9 h-9 rounded-xl object-cover shadow-md ring-1 ring-black/5 dark:ring-white/15" alt="KH Learn Logo" />
           <span className="text-xl font-black" style={{ background: "linear-gradient(135deg, #10B981, #F5C842)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }}>KH Learn</span>
         </div>
         <div className="flex items-center gap-3">
@@ -52,7 +52,7 @@ export default function HomePage() {
         <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }}
           transition={{ type: "spring", stiffness: 200, damping: 15 }}
           className="inline-block mb-6 sm:mb-8 animate-float">
-          <img src="/kh-learn-logo.png" className="w-24 h-24 sm:w-32 sm:h-32 rounded-3xl object-cover shadow-xl border-4 border-white dark:border-gray-800" alt="KH Learn Logo" />
+          <img src="/kh-learn-logo.png" className="w-24 h-24 sm:w-32 sm:h-32 rounded-3xl object-cover shadow-2xl shadow-emerald-500/20 border-4 border-white dark:border-emerald-900/60" alt="KH Learn Logo" />
         </motion.div>
 
         <motion.h1 initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }}

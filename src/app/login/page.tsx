@@ -90,7 +90,7 @@ export default function LoginPage() {
 
         <div className="card p-8">
           <div className="text-center mb-8">
-            <div className="text-5xl mb-3">👋</div>
+            <img src="/kh-learn-logo.png" className="w-16 h-16 rounded-2xl mx-auto mb-3 object-cover shadow-md ring-1 ring-black/5 dark:ring-white/15" alt="KH Learn Logo" />
             <h1 className="text-2xl font-black">Chào mừng trở lại!</h1>
             <p className="text-sm mt-1" style={{ color: "var(--text-muted)" }}>Tiếp tục học tiếng Khmer</p>
           </div>
