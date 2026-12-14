@@ -12,12 +12,11 @@ import {
   Trophy,
   BookOpen,
   Heart,
-  Sparkles,
 } from "lucide-react";
 import toast from "react-hot-toast";
 
 export default function ProfilePage() {
-  const { user, hearts, completedLessons, logout, setUser } = useStore();
+  const { user, hearts, completedLessons, logout } = useStore();
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -30,20 +29,6 @@ export default function ProfilePage() {
     logout();
     toast.success("Đã đăng xuất!");
     navigate("/");
-  };
-
-  const handleQuickDemo = () => {
-    setUser({
-      id: "demo-1",
-      name: "Học Viên Demo",
-      email: "demo@khmerlearn.com",
-      xp: 250,
-      level: 3,
-      streakDays: 7,
-      hearts: 5,
-      role: "USER",
-    });
-    toast.success("Đã vào tài khoản Demo!");
   };
 
   if (!user) {
@@ -66,9 +51,9 @@ export default function ProfilePage() {
               <Link to="/login" className="btn-primary w-full">
                 <LogIn size={17} /> Đăng nhập ngay
               </Link>
-              <button onClick={handleQuickDemo} className="btn-gold w-full">
-                <Sparkles size={17} /> Bật chế độ Demo trải nghiệm
-              </button>
+              <Link to="/register" className="btn-secondary w-full">
+                Tạo tài khoản miễn phí
+              </Link>
             </div>
           </div>
         </div>

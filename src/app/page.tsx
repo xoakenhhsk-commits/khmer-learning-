@@ -20,7 +20,6 @@ import {
   Play,
   RefreshCw,
 } from "lucide-react";
-import toast from "react-hot-toast";
 
 const DAILY_PHRASES = [
   { kh: "សួស្ដី", ph: "suo-sdei", vi: "Xin chào!" },
@@ -51,7 +50,7 @@ const VIET_TITLES: Record<string, string> = {
 
 export default function HomePage() {
   const { lessons: LESSONS, vocabulary: VOCABULARY } = useKhmerContent();
-  const { user, completedLessons, setUser } = useStore();
+  const { user, completedLessons } = useStore();
   const navigate = useNavigate();
   const [phraseIdx, setPhraseIdx] = useState(0);
   const [speakingSample, setSpeakingSample] = useState(false);
@@ -66,20 +65,6 @@ export default function HomePage() {
       clearTimeout(safety);
       setTimeout(() => setSpeakingSample(false), 300);
     });
-  };
-
-  const handleQuickDemo = () => {
-    setUser({
-      id: "demo-1",
-      name: "Học Viên Demo",
-      email: "demo@khmerlearn.com",
-      xp: 250,
-      level: 3,
-      streakDays: 7,
-      hearts: 5,
-      role: "USER",
-    });
-    toast.success("Đã bật chế độ Demo — Chúc bạn học vui!");
   };
 
   const quickTools = [
@@ -162,11 +147,6 @@ export default function HomePage() {
               <Link to="/alphabet" className="btn-secondary text-sm sm:text-base">
                 <Type size={17} /> Học bảng chữ cái
               </Link>
-              {!user && (
-                <button onClick={handleQuickDemo} className="btn-gold text-sm sm:text-base">
-                  <Sparkles size={17} /> Thử tài khoản Demo
-                </button>
-              )}
             </div>
           </motion.div>
 

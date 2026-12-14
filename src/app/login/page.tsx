@@ -2,7 +2,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { Link, useNavigate } from "react-router-dom";
 import { useStore, User } from "@/store/useStore";
-import { Eye, EyeOff, Mail, Lock, ArrowLeft, Loader2, Sparkles } from "lucide-react";
+import { Eye, EyeOff, Mail, Lock, ArrowLeft, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { syncUserProfile } from "@/lib/user";
 
@@ -36,7 +36,7 @@ export default function LoginPage() {
     try {
       const { auth, signInWithEmailAndPassword, isFirebaseConfigured } = await import("@/lib/firebase");
       if (!isFirebaseConfigured || !auth) {
-        toast.error("Bản demo local chưa gắn Firebase — hãy bấm 'Dùng thử Demo ngay' nhé!");
+        toast.error("Hệ thống đăng nhập chưa được cấu hình Firebase.");
         return;
       }
       const userCredential = await signInWithEmailAndPassword(auth, form.email, form.password);
@@ -55,7 +55,7 @@ export default function LoginPage() {
     try {
       const { signInWithPopup, auth, googleProvider, isFirebaseConfigured } = await import("@/lib/firebase");
       if (!isFirebaseConfigured || !auth) {
-        toast.error("Bản demo local chưa gắn Firebase — hãy bấm 'Dùng thử Demo ngay' nhé!");
+        toast.error("Hệ thống đăng nhập chưa được cấu hình Firebase.");
         return;
       }
       const result = await signInWithPopup(auth, googleProvider);
@@ -67,21 +67,6 @@ export default function LoginPage() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleDemo = () => {
-    setUser({
-      id: "demo-1",
-      name: "Học Viên Demo",
-      email: "demo@khmerlearn.com",
-      xp: 250,
-      level: 3,
-      streakDays: 7,
-      hearts: 5,
-      role: "USER",
-    });
-    toast.success("Đã vào chế độ Demo!");
-    navigate("/");
   };
 
   return (
@@ -114,10 +99,6 @@ export default function LoginPage() {
           </div>
 
           <div className="space-y-2.5 mb-5">
-            <button onClick={handleDemo} type="button" className="btn-gold w-full text-sm">
-              <Sparkles size={17} /> Dùng thử Demo ngay (không cần đăng ký)
-            </button>
-
             <button
               onClick={handleGoogleLogin}
               type="button"

@@ -64,7 +64,6 @@ function SettingsModal({ open, onClose }: SettingsModalProps) {
     ttsRate,
     setTTSRate,
     user,
-    setUser,
     logout,
   } = useStore();
   const navigate = useNavigate();
@@ -78,21 +77,6 @@ function SettingsModal({ open, onClose }: SettingsModalProps) {
   ];
 
   const scales: FontScale[] = [100, 110, 120];
-
-  const handleQuickDemo = () => {
-    setUser({
-      id: "demo-1",
-      name: "Học Viên Demo",
-      email: "demo@khmerlearn.com",
-      xp: 250,
-      level: 3,
-      streakDays: 7,
-      hearts: 5,
-      role: "USER",
-    });
-    toast.success("Đã bật chế độ học thử Demo!");
-    onClose();
-  };
 
   const handleLogout = async () => {
     try {
@@ -315,14 +299,9 @@ function SettingsModal({ open, onClose }: SettingsModalProps) {
                 <LogOut size={16} /> Đăng xuất ({user.name})
               </button>
             ) : (
-              <div className="grid grid-cols-2 gap-2.5">
-                <button onClick={handleQuickDemo} className="btn-gold text-sm px-3">
-                  <Sparkles size={16} /> Dùng Demo
-                </button>
-                <Link to="/login" onClick={onClose} className="btn-primary text-sm px-3">
-                  <LogIn size={16} /> Đăng nhập
-                </Link>
-              </div>
+              <Link to="/login" onClick={onClose} className="btn-primary w-full text-sm">
+                <LogIn size={16} /> Đăng nhập / Đăng ký
+              </Link>
             )}
           </div>
         </div>
