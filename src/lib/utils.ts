@@ -1,5 +1,6 @@
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { useStore } from "@/store/useStore";
 
 export { type VocabItem } from "./data";
 
@@ -43,94 +44,296 @@ export function isToday(date: Date): boolean {
   );
 }
 
-/**
- * Play TTS audio for Khmer text.
- * Strategy 1: Google Translate TTS (most natural Khmer voice)
- * Strategy 2: Web Speech API (SpeechSynthesis) with km-KH or km
- */
-let currentAudio: HTMLAudioElement | null = null;
+function normalizeKhmerText(raw: string): string {
+  let text = String(raw || "").trim();
+  if (!text) return "";
+  if (text.includes("◌")) {
+    text = text.replace(/◌/g, "អ");
+  }
+  if (/^[\u17B6-\u17D3]/.test(text)) {
+    text = "អ" + text;
+  }
+  return text;
+}
 
-export function playTTS(text: string, lang = "km"): Promise<void> {
-  if (!text) return Promise.resolve();
+/**
+ * Static pre-generated Khmer MP3 manifest (/audio/khmer/manifest.json)
+ * Covers all 33 consonants, 25x2 A/O vowels, and all core vocabulary -> 0ms server latency!
+ */
+let staticManifest: Record<string, string> | null = null;
+let manifestPromise: Promise<Record<string, string>> | null = null;
+
+function loadStaticManifest(): Promise<Record<string, string>> {
+  if (staticManifest) return Promise.resolve(staticManifest);
+  if (manifestPromise) return manifestPromise;
+  if (typeof window === "undefined") return Promise.resolve({});
+
+  manifestPromise = fetch("/audio/khmer/manifest.json")
+    .then((r) => (r.ok ? r.json() : {}))
+    .then((data) => {
+      staticManifest = data || {};
+      return staticManifest!;
+    })
+    .catch(() => {
+      staticManifest = {};
+      return {};
+    });
+
+  return manifestPromise;
+}
+
+// Preload manifest immediately on client boot
+if (typeof window !== "undefined") {
+  loadStaticManifest();
+}
+
+const audioBufferCache = new Map<string, ArrayBuffer>();
+const inFlightFetches = new Map<string, Promise<ArrayBuffer | null>>();
+let sharedAudioCtx: AudioContext | null = null;
+let currentSource: AudioBufferSourceNode | null = null;
+let currentAudioEl: HTMLAudioElement | null = null;
+
+function stopCurrentPlayback() {
+  if (currentSource) {
+    try {
+      currentSource.stop();
+      currentSource.disconnect();
+    } catch {
+      // ignore
+    }
+    currentSource = null;
+  }
+  if (currentAudioEl) {
+    try {
+      currentAudioEl.pause();
+      currentAudioEl.src = "";
+    } catch {
+      // ignore
+    }
+    currentAudioEl = null;
+  }
+  if (typeof window !== "undefined" && "speechSynthesis" in window) {
+    window.speechSynthesis.cancel();
+  }
+}
+
+async function fetchUrlBuffer(cacheKey: string, url: string, timeoutMs = 5000): Promise<ArrayBuffer | null> {
+  const cached = audioBufferCache.get(cacheKey);
+  if (cached) return cached;
+
+  const existing = inFlightFetches.get(cacheKey);
+  if (existing) return existing;
+
+  const promise = (async () => {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      const resp = await fetch(url, { signal: controller.signal });
+      clearTimeout(timer);
+      if (!resp.ok) return null;
+      const buffer = await resp.arrayBuffer();
+      if (buffer.byteLength < 200) return null;
+      if (audioBufferCache.size > 250) {
+        const firstKey = audioBufferCache.keys().next().value;
+        if (firstKey) audioBufferCache.delete(firstKey);
+      }
+      audioBufferCache.set(cacheKey, buffer);
+      return buffer;
+    } catch {
+      return null;
+    } finally {
+      inFlightFetches.delete(cacheKey);
+    }
+  })();
+
+  inFlightFetches.set(cacheKey, promise);
+  return promise;
+}
+
+async function playBoostedArrayBuffer(rawBuffer: ArrayBuffer, playbackRate = 1.0): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  const AudioCtx =
+    window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+
+  if (AudioCtx) {
+    try {
+      if (!sharedAudioCtx) {
+        sharedAudioCtx = new AudioCtx();
+      }
+      if (sharedAudioCtx.state === "suspended") {
+        await sharedAudioCtx.resume();
+      }
+
+      const decoded = await sharedAudioCtx.decodeAudioData(rawBuffer.slice(0));
+
+      return await new Promise<boolean>((resolve) => {
+        if (!sharedAudioCtx) return resolve(false);
+        const source = sharedAudioCtx.createBufferSource();
+        source.buffer = decoded;
+        source.playbackRate.value = playbackRate;
+
+        // Crisp loudness boost + limiter so Khmer voice is loud, clear, never distorted
+        const gainNode = sharedAudioCtx.createGain();
+        gainNode.gain.value = 1.45;
+
+        const compressor = sharedAudioCtx.createDynamicsCompressor();
+        compressor.threshold.value = -10;
+        compressor.knee.value = 18;
+        compressor.ratio.value = 6;
+        compressor.attack.value = 0.003;
+        compressor.release.value = 0.15;
+
+        source.connect(gainNode);
+        gainNode.connect(compressor);
+        compressor.connect(sharedAudioCtx.destination);
+
+        currentSource = source;
+        source.onended = () => {
+          if (currentSource === source) currentSource = null;
+          resolve(true);
+        };
+        source.start(0);
+      });
+    } catch {
+      // fallback to HTMLAudioElement
+    }
+  }
+
+  return await new Promise<boolean>((resolve) => {
+    const blob = new Blob([rawBuffer], { type: "audio/mpeg" });
+    const blobUrl = URL.createObjectURL(blob);
+    const audio = new Audio(blobUrl);
+    audio.volume = 1.0;
+    audio.playbackRate = playbackRate;
+    currentAudioEl = audio;
+    const cleanup = () => {
+      URL.revokeObjectURL(blobUrl);
+      if (currentAudioEl === audio) currentAudioEl = null;
+    };
+    audio.onended = () => {
+      cleanup();
+      resolve(true);
+    };
+    audio.onerror = () => {
+      cleanup();
+      resolve(false);
+    };
+    audio.play().catch(() => {
+      cleanup();
+      resolve(false);
+    });
+  });
+}
+
+/** Silently pre-warm audio into memory for instant 0ms playback */
+export function prefetchTTS(text: string, lang = "km") {
+  const cleanText = normalizeKhmerText(text);
+  if (!cleanText) return;
+  const store = useStore.getState();
+  const voice = store.ttsVoice || "female";
+  const rate = store.ttsRate || "normal";
+
+  loadStaticManifest().then((manifest) => {
+    const staticUrl = voice === "female" ? manifest[cleanText] : undefined;
+    if (staticUrl) {
+      fetchUrlBuffer(`static|${staticUrl}`, staticUrl, 3000).catch(() => {});
+    } else {
+      const apiUrl = `/api/tts?text=${encodeURIComponent(cleanText)}&lang=${lang}&voice=${voice}&rate=${rate}`;
+      fetchUrlBuffer(`api|${lang}|${voice}|${rate}|${cleanText}`, apiUrl, 5000).catch(() => {});
+    }
+  });
+}
+
+export function playTTS(
+  text: string,
+  lang = "km",
+  options?: { voice?: "female" | "male"; rate?: "normal" | "slow" }
+): Promise<void> {
+  const cleanText = normalizeKhmerText(text);
+  if (!cleanText) return Promise.resolve();
+
+  const store = useStore.getState();
+  const voice = options?.voice || store.ttsVoice || "female";
+  const rate = options?.rate || store.ttsRate || "normal";
 
   return new Promise((resolve) => {
-    if (currentAudio) {
-      try { currentAudio.pause(); currentAudio.src = ""; } catch (e) {}
-      currentAudio = null;
-    }
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
+    stopCurrentPlayback();
 
-    // Strategy 1: Server Proxy (works on both Vite dev & Vercel production)
-    const tryProxy = (): Promise<boolean> => {
-      return new Promise((res) => {
-        const url = `/api/tts?text=${encodeURIComponent(text)}&lang=${lang}&v=${Date.now()}`;
-        console.log("TTS: Trying Proxy...");
-        const audio = new Audio(url);
-        currentAudio = audio;
-        const t = setTimeout(() => { audio.pause(); res(false); }, 8000);
-        audio.onended = () => { clearTimeout(t); currentAudio = null; resolve(); res(true); };
-        audio.onerror = () => { clearTimeout(t); currentAudio = null; res(false); };
-        audio.play().then(() => {
-          console.log("TTS: Proxy playing ✓");
-        }).catch(() => { clearTimeout(t); res(false); });
-      });
+    const tryStaticInstant = async (): Promise<boolean> => {
+      if (voice !== "female") return false;
+      const manifest = await loadStaticManifest();
+      const staticUrl = manifest[cleanText];
+      if (!staticUrl) return false;
+      const buffer = await fetchUrlBuffer(`static|${staticUrl}`, staticUrl, 3000);
+      if (!buffer) return false;
+      // Adjust playbackRate directly in Web Audio API for instant Normal/Slow switching
+      return await playBoostedArrayBuffer(buffer, rate === "slow" ? 0.78 : 1.04);
     };
 
-    // Strategy 2: ResponsiveVoice (loaded via script in index.html)
-    const tryRV = (retries = 5): Promise<boolean> => {
+    const tryServerTTS = async (): Promise<boolean> => {
+      const apiUrl = `/api/tts?text=${encodeURIComponent(cleanText)}&lang=${lang}&voice=${voice}&rate=${rate}`;
+      const buffer = await fetchUrlBuffer(`api|${lang}|${voice}|${rate}|${cleanText}`, apiUrl, 5000);
+      if (!buffer) return false;
+      return await playBoostedArrayBuffer(buffer, 1.0);
+    };
+
+    const tryResponsiveVoice = (): Promise<boolean> => {
       return new Promise((res) => {
-        const rv = (window as any).responsiveVoice;
-        if (!rv) {
-          if (retries > 0) {
-            setTimeout(() => res(tryRV(retries - 1)), 800);
-          } else res(false);
-          return;
+        const rv = (window as unknown as { responsiveVoice?: any }).responsiveVoice;
+        if (!rv) return res(false);
+        const timeout = setTimeout(() => res(false), 5000);
+        try {
+          rv.speak(cleanText, voice === "male" ? "Khmer Male" : "Khmer Female", {
+            volume: 1,
+            rate: rate === "slow" ? 0.78 : 1.0,
+            onend: () => {
+              clearTimeout(timeout);
+              res(true);
+            },
+            onerror: () => {
+              clearTimeout(timeout);
+              res(false);
+            },
+          });
+        } catch {
+          clearTimeout(timeout);
+          res(false);
         }
-        console.log("TTS: Trying ResponsiveVoice...");
-        const timeout = setTimeout(() => res(false), 8000);
-        rv.speak(text, "Khmer Male", {
-          onend: () => { clearTimeout(timeout); resolve(); res(true); },
-          onerror: () => { clearTimeout(timeout); res(false); }
-        });
       });
     };
 
-    // Strategy 3: Web Speech API (native browser fallback)
-    const tryWeb = (): Promise<boolean> => {
+    const tryWebSpeech = (): Promise<boolean> => {
       return new Promise((res) => {
         if (typeof window === "undefined" || !window.speechSynthesis) return res(false);
-        const ut = new SpeechSynthesisUtterance(text);
+        const ut = new SpeechSynthesisUtterance(cleanText);
         ut.lang = "km-KH";
-        ut.rate = 0.9;
+        ut.volume = 1;
+        ut.rate = rate === "slow" ? 0.75 : 0.96;
         const voices = window.speechSynthesis.getVoices();
-        const v = voices.find(v => v.lang.includes("km") || v.name.toLowerCase().includes("khmer"));
-        if (v) { ut.voice = v; ut.lang = v.lang; }
-        ut.onend = () => { resolve(); res(true); };
+        const v = voices.find(
+          (item) => item.lang.includes("km") || item.name.toLowerCase().includes("khmer")
+        );
+        if (v) {
+          ut.voice = v;
+          ut.lang = v.lang;
+        }
+        ut.onend = () => res(true);
         ut.onerror = () => res(false);
-        console.log("TTS: Trying Web Speech...");
         window.speechSynthesis.speak(ut);
       });
     };
 
     (async () => {
       try {
-        // 1. Proxy (server-side, bypasses CORS - works on Vercel + localhost)
-        console.log(`TTS: Requesting "/api/tts" for: "${text}"`);
-        if (await tryProxy()) return;
-        
-        // 2. ResponsiveVoice (client-side JS library)
-        console.log("TTS: Proxy failed, trying ResponsiveVoice...");
-        if (await tryRV()) return;
-        
-        // 3. Web Speech (native browser)
-        console.log("TTS: ResponsiveVoice failed, trying Web Speech...");
-        if (await tryWeb()) return;
-        
-        console.error("TTS: All strategies failed for:", text);
+        // 1. Instant local/CDN static MP3 (< 15ms, 0 server lag!)
+        if (await tryStaticInstant()) return;
+        // 2. Live warm Edge Neural TTS / Google TTS proxy (for stories, custom text, male voice)
+        if (await tryServerTTS()) return;
+        // 3. Client fallbacks
+        if (await tryResponsiveVoice()) return;
+        await tryWebSpeech();
       } catch (err) {
-        console.error("TTS: Critical error in playTTS:", err);
+        console.error("TTS playback error:", err);
       } finally {
         resolve();
       }

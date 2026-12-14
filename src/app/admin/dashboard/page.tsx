@@ -4,10 +4,11 @@ import { motion } from "framer-motion";
 import { Upload, FileText, Database, Plus, LogOut, Loader2, Book, FileSpreadsheet, Languages, AlignLeft, Sparkles } from "lucide-react";
 import toast from "react-hot-toast";
 import { useStore } from "@/store/useStore"; 
-import { db } from "@/lib/firebase";
+import { db, isFirebaseConfigured } from "@/lib/firebase";
 import { collection, addDoc, serverTimestamp, getDocs, query, orderBy } from "firebase/firestore";
 import { cn } from "@/lib/utils";
-import { LESSONS, CATEGORIES } from "@/lib/data";
+import { LESSONS, CATEGORIES, VOCABULARY } from "@/lib/data";
+import { invalidateContentCache, loadMergedContent } from "@/lib/content";
 
 // ===== DỮ LIỆU MẪU 3 CÂU CHUYỆN KHMER =====
 const SAMPLE_STORIES = [
@@ -160,13 +161,17 @@ export default function AdminDashboard() {
 
   const fetchData = async () => {
     try {
-      setLessons(LESSONS);
+      invalidateContentCache();
+      const { lessons: mergedLessons } = await loadMergedContent();
+      setLessons(mergedLessons);
       setCategories(CATEGORIES);
-      if (LESSONS && LESSONS.length > 0) {
-        setSelectedLessonId(LESSONS[0].id);
+      if (mergedLessons && mergedLessons.length > 0 && !selectedLessonId) {
+        setSelectedLessonId(mergedLessons[0].id);
       }
     } catch (err) {
       console.error("Fetch error:", err);
+      setLessons(LESSONS);
+      setCategories(CATEGORIES);
     }
   };
 
@@ -393,30 +398,112 @@ export default function AdminDashboard() {
     if (isCreatingNewLesson && (!newLessonData.title || !newLessonData.titleKh)) {
       return toast.error("Vui lòng nhập đầy đủ thông tin Chủ đề mới!");
     }
-    
+
+    const toastId = toast.loading("Đang lưu vào cơ sở dữ liệu...");
     try {
+      // Primary: Save directly to Cloud Firestore (works reliably on Vercel & everywhere)
+      if (isFirebaseConfigured && db) {
+        let targetLessonId = selectedLessonId || LESSONS[0].id;
+
+        if (isCreatingNewLesson) {
+          const lessonDoc = await addDoc(collection(db, "lessons"), {
+            title: newLessonData.title.trim(),
+            titleKh: newLessonData.titleKh.trim(),
+            description: newLessonData.description?.trim() || "Bài học mới từ Admin",
+            level: 1,
+            xpReward: 20,
+            order: lessons.length + 1,
+            isLocked: false,
+            categoryId: newLessonData.categoryId || "1",
+            imageUrl: "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=400",
+            createdAt: new Date().toISOString(),
+            serverTimestamp: serverTimestamp(),
+          });
+          targetLessonId = lessonDoc.id;
+        }
+
+        // Check existing vocab in both static data and Firestore to skip duplicates
+        const existingSnap = await getDocs(collection(db, "vocabulary"));
+        const existingKeys = new Set<string>();
+        for (const v of VOCABULARY) {
+          existingKeys.add(`${v.lessonId}::${v.khmerWord.trim().toLowerCase()}`);
+        }
+        existingSnap.forEach((docSnap) => {
+          const d = docSnap.data();
+          if (d.khmerWord) {
+            existingKeys.add(`${d.lessonId}::${String(d.khmerWord).trim().toLowerCase()}`);
+          }
+        });
+
+        const vocabItems = ocrResults.filter((item) => item.type === "vocab" && item.khmerWord);
+        let added = 0;
+        let skipped = 0;
+
+        for (const item of vocabItems) {
+          const key = `${targetLessonId}::${String(item.khmerWord).trim().toLowerCase()}`;
+          if (existingKeys.has(key)) {
+            skipped++;
+            continue;
+          }
+          await addDoc(collection(db, "vocabulary"), {
+            lessonId: targetLessonId,
+            khmerWord: String(item.khmerWord).trim(),
+            phoneticVi: String(item.phoneticVi || "").trim(),
+            meaningVi: String(item.meaningVi || "").trim(),
+            difficulty: 2,
+            createdAt: new Date().toISOString(),
+            serverTimestamp: serverTimestamp(),
+          });
+          existingKeys.add(key);
+          added++;
+        }
+
+        invalidateContentCache();
+        toast.success(
+          `Đã lưu ${added} mục vào Firestore!` +
+            (skipped > 0 ? ` (Bỏ qua ${skipped} từ đã tồn tại)` : ""),
+          { id: toastId }
+        );
+        setOcrResults([]);
+        setImage(null);
+        setSelectedLessonId(targetLessonId);
+        await fetchData();
+        setIsCreatingNewLesson(false);
+        return;
+      }
+
+      // Local dev fallback (when Firebase .env is not configured locally)
       const res = await fetch("/api/admin/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           items: ocrResults,
           lessonId: isCreatingNewLesson ? null : selectedLessonId,
-          newLesson: isCreatingNewLesson ? newLessonData : null
+          newLesson: isCreatingNewLesson ? newLessonData : null,
         }),
       });
+
+      const contentType = res.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        throw new Error(
+          "Chưa cấu hình biến môi trường Firebase (VITE_FIREBASE_*) trên hệ thống!"
+        );
+      }
+
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      if (!res.ok) throw new Error(data.error || "Lưu thất bại");
 
       toast.success(
-        `Đã lưu ${data.added} mục vào chủ đề ${data.lessonId}! ` + 
-        (data.skipped > 0 ? `(Bỏ qua ${data.skipped} từ đã tồn tại)` : "")
+        `Đã lưu ${data.added} mục vào chủ đề ${data.lessonId}! ` +
+          (data.skipped > 0 ? `(Bỏ qua ${data.skipped} từ đã tồn tại)` : ""),
+        { id: toastId }
       );
       setOcrResults([]);
       setImage(null);
-      fetchData(); // Refresh lessons
+      fetchData();
       setIsCreatingNewLesson(false);
     } catch (err: any) {
-      toast.error("Lỗi lưu DB: " + err.message);
+      toast.error("Lỗi lưu DB: " + (err?.message || "Không thể kết nối CSDL"), { id: toastId });
     }
   };
 

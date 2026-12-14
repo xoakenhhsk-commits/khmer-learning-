@@ -1,161 +1,418 @@
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { Link, useNavigate } from "react-router-dom";
+import { AppShell } from "@/components/Navigation";
 import { useStore } from "@/store/useStore";
-import { useEffect } from "react";
-import { BookOpen, Zap, Trophy, Target, Star, Globe } from "lucide-react";
-import { playTTS } from "@/lib/utils";
+import { useKhmerContent } from "@/lib/content";
+import { playTTS, formatXP } from "@/lib/utils";
+import {
+  BookOpen,
+  Type,
+  Library,
+  BookMarked,
+  Trophy,
+  Volume2,
+  ArrowRight,
+  Sparkles,
+  CheckCircle2,
+  Zap,
+  Flame,
+  Play,
+  RefreshCw,
+} from "lucide-react";
+import toast from "react-hot-toast";
+
+const DAILY_PHRASES = [
+  { kh: "សួស្ដី", ph: "suo-sdei", vi: "Xin chào!" },
+  { kh: "អរគុណច្រើន", ph: "orkun chraeun", vi: "Cảm ơn rất nhiều!" },
+  { kh: "តើអ្នកសុខសប្បាយទេ?", ph: "tae neak sok sabay te?", vi: "Bạn có khỏe không?" },
+  { kh: "ជួបគ្នាពេលក្រោយ", ph: "chuob knea pel kraoy", vi: "Hẹn gặp lại sau!" },
+];
+
+// KH Learn's OWN jewel-tone textbook covers (matching Lotus & Book logo)
+const BOOK_COVERS = [
+  { bg: "#0F6B58", titleColor: "#F5C842" }, // Angkor Jade Emerald
+  { bg: "#132B52", titleColor: "#5EEAD4" }, // Midnight Navy
+  { bg: "#C03263", titleColor: "#FDE08D" }, // Lotus Rose-Berry
+  { bg: "#0E5A75", titleColor: "#F5C842" }, // Ocean Teal
+  { bg: "#5B377B", titleColor: "#F5C842" }, // Royal Plum
+  { bg: "#B45309", titleColor: "#FEF08A" }, // Temple Amber
+];
+
+const VIET_TITLES: Record<string, string> = {
+  l1: "Chào hỏi cơ bản",
+  l2: "Số đếm 1 – 10",
+  l3: "Màu sắc cơ bản",
+  l4: "Thành viên gia đình",
+  l5: "Ẩm thực Khmer",
+  l6: "Thế giới động vật",
+  l7: "Bộ phận cơ thể",
+};
 
 export default function HomePage() {
-  const { isAuthenticated } = useStore();
+  const { lessons: LESSONS, vocabulary: VOCABULARY } = useKhmerContent();
+  const { user, completedLessons, setUser } = useStore();
   const navigate = useNavigate();
+  const [phraseIdx, setPhraseIdx] = useState(0);
+  const [speakingSample, setSpeakingSample] = useState(false);
 
-  useEffect(() => {
-    if (isAuthenticated) navigate("/learn", { replace: true });
-  }, [isAuthenticated]);
+  const phrase = DAILY_PHRASES[phraseIdx];
 
-  const features = [
-    { icon: "🎴", title: "Flashcard tương tác", desc: "Học từ vựng qua thẻ 3D với phát âm chuẩn" },
-    { icon: "🎮", title: "Mini Game học tập", desc: "Ghép từ, trắc nghiệm, điền từ, kéo thả" },
-    { icon: "🔥", title: "Streak hàng ngày", desc: "Duy trì chuỗi học liên tiếp mỗi ngày" },
-    { icon: "⚡", title: "Hệ thống XP", desc: "Tích điểm, lên cấp và mở khóa bài học mới" },
-    { icon: "🏆", title: "Thành tích & Huy hiệu", desc: "Thu thập huy hiệu khi đạt mốc học tập" },
-    { icon: "🗣️", title: "Phát âm TTS", desc: "Nghe người bản ngữ phát âm tiếng Khmer" },
+  const handleSampleSpeak = () => {
+    if (speakingSample) return;
+    setSpeakingSample(true);
+    const safety = setTimeout(() => setSpeakingSample(false), 1600);
+    playTTS(phrase.kh).finally(() => {
+      clearTimeout(safety);
+      setTimeout(() => setSpeakingSample(false), 300);
+    });
+  };
+
+  const handleQuickDemo = () => {
+    setUser({
+      id: "demo-1",
+      name: "Học Viên Demo",
+      email: "demo@khmerlearn.com",
+      xp: 250,
+      level: 3,
+      streakDays: 7,
+      hearts: 5,
+      role: "USER",
+    });
+    toast.success("Đã bật chế độ Demo — Chúc bạn học vui!");
+  };
+
+  const quickTools = [
+    {
+      to: "/alphabet",
+      icon: Type,
+      title: "Bảng chữ cái",
+      sub: "33 phụ âm • 25 nguyên âm",
+      badge: "Nền tảng",
+      bg: "var(--jade-soft)",
+    },
+    {
+      to: "/vocabulary",
+      icon: Library,
+      title: "Từ điển Khmer",
+      sub: `${VOCABULARY.length}+ từ kèm phát âm`,
+      badge: "Tra cứu",
+      bg: "var(--sky-soft)",
+    },
+    {
+      to: "/stories",
+      icon: BookMarked,
+      title: "Truyện song ngữ",
+      sub: "Chạm từng từ xem nghĩa",
+      badge: "Đọc hiểu",
+      bg: "var(--warning-soft)",
+    },
+    {
+      to: "/leaderboard",
+      icon: Trophy,
+      title: "Bảng xếp hạng",
+      sub: "Thi đua XP mỗi tuần",
+      badge: "Cộng đồng",
+      bg: "var(--lotus-soft)",
+    },
   ];
 
-  const stats = [
-    { value: "2,500+", label: "Từ vựng" },
-    { value: "50+", label: "Bài học" },
-    { value: "10K+", label: "Học viên" },
-    { value: "100%", label: "Miễn phí" },
-  ];
+  const completedCount = completedLessons.length;
+  const progressPct = Math.round((completedCount / LESSONS.length) * 100);
 
   return (
-    <div className="min-h-screen relative overflow-hidden" style={{ background: "var(--bg)" }}>
-      {/* Decorative background elements for better feel */}
-      <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-green-400/5 blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] rounded-full bg-blue-400/5 blur-[120px] pointer-events-none" />
+    <AppShell pageTitle="Trang chủ">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8 sm:space-y-10">
+        {/* ===== HERO GREETING SECTION (100% nhaihsk.com layout in KH Learn Jade/Navy/Gold) ===== */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="lg:col-span-8 card p-5 sm:p-7 flex flex-col justify-between relative overflow-hidden"
+          >
+            <div>
+              <div className="flex flex-wrap items-center gap-2 mb-3">
+                <span className="badge badge-green">
+                  <Sparkles size={12} /> KH LEARN • TIẾNG KHMER
+                </span>
+                <span className="badge badge-gold">Miễn phí 100%</span>
+              </div>
 
-      {/* Header */}
-      <header className="flex items-center justify-between px-6 py-4 max-w-6xl mx-auto relative z-10">
-        <div className="flex items-center gap-2">
-          <img src="/kh-learn-logo.png" className="w-9 h-9 rounded-xl object-cover shadow-md ring-1 ring-black/5 dark:ring-white/15" alt="KH Learn Logo" />
-          <span className="text-xl font-black" style={{ background: "linear-gradient(135deg, #10B981, #F5C842)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }}>KH Learn</span>
-        </div>
-        <div className="flex items-center gap-3">
-          <Link to="/login" className="btn-secondary py-2 px-5 text-sm">Đăng nhập</Link>
-          <Link to="/register" className="btn-primary py-2 px-5 text-sm">Bắt đầu</Link>
-        </div>
-      </header>
+              <h1 className="text-2xl sm:text-4xl font-black tracking-tight leading-snug mb-3">
+                Chào{" "}
+                <span className="marker-highlight">
+                  {user ? user.name : "bạn"}
+                </span>{" "}
+                👋
+              </h1>
 
-      {/* Hero */}
-      <section className="text-center px-4 sm:px-6 py-8 sm:py-12 md:py-20 max-w-4xl mx-auto relative z-10">
-        <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }}
-          transition={{ type: "spring", stiffness: 200, damping: 15 }}
-          className="inline-block mb-6 sm:mb-8 animate-float">
-          <img src="/kh-learn-logo.png" className="w-24 h-24 sm:w-32 sm:h-32 rounded-3xl object-cover shadow-2xl shadow-emerald-500/20 border-4 border-white dark:border-emerald-900/60" alt="KH Learn Logo" />
-        </motion.div>
+              <p
+                className="text-sm sm:text-base font-medium leading-relaxed max-w-xl mb-5"
+                style={{ color: "var(--text-muted)" }}
+              >
+                Học tiếng Khmer bài bản từ bảng chữ cái, flashcard lật thẻ 3D, trắc nghiệm phản xạ đến đọc truyện song ngữ — tối ưu mượt mà trên cả điện thoại và máy tính.
+              </p>
+            </div>
 
-        <motion.h1 initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.2 }}
-          className="text-3xl sm:text-5xl md:text-7xl font-black mb-4 sm:mb-6 leading-tight tracking-tight">
-          Học Tiếng Khmer{" "}
-          <br className="hidden sm:block" />
-          <span className="bg-gradient-to-r from-green-500 to-green-600 bg-clip-text text-transparent">Dễ & Vui</span>
-        </motion.h1>
+            <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3">
+              <Link to="/lessons/l1" className="btn-primary text-sm sm:text-base">
+                <Play size={17} className="fill-current" />
+                {completedCount > 0 ? "Tiếp tục học ngay" : "Bắt đầu Bài 1 ngay"}
+              </Link>
+              <Link to="/alphabet" className="btn-secondary text-sm sm:text-base">
+                <Type size={17} /> Học bảng chữ cái
+              </Link>
+              {!user && (
+                <button onClick={handleQuickDemo} className="btn-gold text-sm sm:text-base">
+                  <Sparkles size={17} /> Thử tài khoản Demo
+                </button>
+              )}
+            </div>
+          </motion.div>
 
-        <motion.p initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.3 }}
-          className="text-base sm:text-lg md:text-xl mb-8 sm:mb-10 max-w-2xl mx-auto leading-relaxed px-2" style={{ color: "var(--text-muted)" }}>
-          Học tiếng Khmer theo phong cách Duolingo — từ vựng, bài học, mini game và theo dõi tiến độ. Hoàn toàn miễn phí!
-        </motion.p>
+          {/* Right Daily Phrase & Progress Cards */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.08 }}
+            className="lg:col-span-4 flex flex-col gap-4"
+          >
+            <div
+              onClick={handleSampleSpeak}
+              className="card-interactive p-5 cursor-pointer flex-1 flex flex-col justify-between"
+              style={{ background: "var(--jade-soft)" }}
+            >
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <span className="badge badge-gold">TỪ KHMER HÔM NAY</span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-label="Đổi từ mẫu"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setPhraseIdx((i) => (i + 1) % DAILY_PHRASES.length);
+                    }}
+                    className="w-9 h-9 rounded-[var(--radius-base)] border-2 border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-sm)] flex items-center justify-center flex-shrink-0"
+                  >
+                    <RefreshCw size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Nghe phát âm"
+                    className="w-9 h-9 rounded-[var(--radius-base)] border-2 border-[var(--border)] bg-[var(--jade)] text-white shadow-[var(--shadow-sm)] flex items-center justify-center flex-shrink-0"
+                  >
+                    <Volume2 size={16} className={speakingSample ? "animate-pulse" : ""} />
+                  </button>
+                </div>
+              </div>
 
-        <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.4 }} className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center items-center px-2">
-          <Link to="/register" className="btn-primary text-base sm:text-lg px-8 sm:px-12 py-4 sm:py-5 w-full sm:w-auto shadow-lg shadow-green-500/20">
-            Bắt đầu học ngay
-          </Link>
-          <Link to="/login" className="btn-secondary text-base sm:text-lg px-8 sm:px-12 py-4 sm:py-5 w-full sm:w-auto">
-            Tôi đã có tài khoản
-          </Link>
-        </motion.div>
+              <div className="my-2">
+                <p className="khmer-text text-3xl font-bold leading-tight">
+                  {phrase.kh}
+                </p>
+                <p className="text-xs font-extrabold uppercase tracking-wider mt-1" style={{ color: "var(--text-muted)" }}>
+                  / {phrase.ph} /
+                </p>
+              </div>
 
-        {/* Sample khmer word */}
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }}
-          className="mt-10 sm:mt-16 inline-flex items-center gap-3 sm:gap-4 px-5 sm:px-8 py-4 sm:py-5 rounded-[2rem] shadow-sm cursor-pointer hover:scale-105 transition-transform active:scale-95"
-          style={{ background: "rgba(88,204,2,0.08)", border: "2px solid rgba(88,204,2,0.2)" }}
-          onClick={() => playTTS("សួស្ដី")}
-        >
-          <span className="khmer-text text-2xl sm:text-4xl font-bold" style={{ color: "var(--green)" }}>សួស្ដី</span>
-          <span className="text-lg sm:text-2xl font-light text-gray-400">|</span>
-          <span className="text-lg sm:text-2xl font-black">Xin chào! 👋</span>
-        </motion.div>
-      </section>
+              <div className="pt-2.5 border-t-2 border-dashed border-[var(--border-soft)] flex items-center justify-between">
+                <span className="font-black text-base">{phrase.vi}</span>
+                <span className="text-xs font-bold" style={{ color: "var(--text-muted)" }}>
+                  Chạm để nghe
+                </span>
+              </div>
+            </div>
 
-      {/* Stats */}
-      <section className="px-4 sm:px-6 py-8 sm:py-12 max-w-5xl mx-auto relative z-10">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6">
-          {stats.map((stat, i) => (
-            <motion.div key={stat.label}
-              initial={{ y: 20, opacity: 0 }} whileInView={{ y: 0, opacity: 1 }}
-              viewport={{ once: true }}
-              transition={{ delay: 0.1 * i }}
-              className="card text-center group hover:border-green-500/50 transition-colors">
-              <div className="text-2xl sm:text-4xl font-black mb-1 group-hover:scale-110 transition-transform" style={{ color: "var(--green)" }}>{stat.value}</div>
-              <div className="text-[10px] sm:text-xs font-black uppercase tracking-widest" style={{ color: "var(--text-muted)" }}>{stat.label}</div>
-            </motion.div>
-          ))}
-        </div>
-      </section>
+            <div className="card p-4">
+              <div className="flex items-center justify-between text-xs font-extrabold mb-2">
+                <span className="flex items-center gap-1.5">
+                  <Flame size={15} style={{ color: "var(--gold-dark)" }} />
+                  Tiến độ giáo trình
+                </span>
+                <span>
+                  {completedCount}/{LESSONS.length} bài ({progressPct}%)
+                </span>
+              </div>
+              <div className="xp-bar mb-2">
+                <div className="xp-fill" style={{ width: `${Math.max(progressPct, 6)}%` }} />
+              </div>
+              <div className="flex items-center justify-between text-[11px] font-bold" style={{ color: "var(--text-muted)" }}>
+                <span>{user ? `Cấp độ ${user.level}` : "Khách trải nghiệm"}</span>
+                <span className="flex items-center gap-1">
+                  <Zap size={12} style={{ color: "var(--gold-dark)" }} />
+                  {user ? `${formatXP(user.xp)} XP` : "Đăng nhập để lưu"}
+                </span>
+              </div>
+            </div>
+          </motion.div>
+        </section>
 
-      {/* Features */}
-      <section className="px-4 sm:px-6 py-12 sm:py-20 max-w-6xl mx-auto relative z-10">
-        <h2 className="text-2xl sm:text-4xl font-black text-center mb-8 sm:mb-16 tracking-tight">Tính năng nổi bật 🌟</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-8">
-          {features.map((f, i) => (
-            <motion.div key={f.title}
-              initial={{ y: 30, opacity: 0 }} whileInView={{ y: 0, opacity: 1 }}
-              transition={{ delay: i * 0.1 }} viewport={{ once: true }}
-              className="card hover:border-green-400 cursor-default p-4 sm:p-8 group">
-              <div className="text-3xl sm:text-5xl mb-3 sm:mb-6 group-hover:scale-125 transition-transform origin-left inline-block">{f.icon}</div>
-              <h3 className="text-sm sm:text-xl font-black mb-1 sm:mb-3">{f.title}</h3>
-              <p className="text-xs sm:text-sm leading-relaxed hidden sm:block" style={{ color: "var(--text-muted)" }}>{f.desc}</p>
-            </motion.div>
-          ))}
-        </div>
-      </section>
-
-      {/* CTA */}
-      <section className="px-4 sm:px-6 py-12 sm:py-24 text-center relative z-10">
-        <motion.div whileInView={{ scale: [0.98, 1], opacity: [0, 1] }} viewport={{ once: true }}
-          className="max-w-4xl mx-auto p-8 sm:p-12 md:p-20 rounded-[2rem] sm:rounded-[3rem] shadow-2xl relative overflow-hidden"
-          style={{ background: "linear-gradient(135deg, #58CC02 0%, #1CB0F6 100%)" }}>
-          {/* Decorative circles inside CTA */}
-          <div className="absolute top-0 right-0 w-40 sm:w-64 h-40 sm:h-64 bg-white/10 rounded-full -translate-y-1/2 translate-x-1/2 blur-2xl" />
-          <div className="absolute bottom-0 left-0 w-40 sm:w-64 h-40 sm:h-64 bg-black/10 rounded-full translate-y-1/2 -translate-x-1/2 blur-2xl" />
-          
-          <div className="relative z-10">
-            <h2 className="text-2xl sm:text-4xl md:text-5xl font-black text-white mb-4 sm:mb-6 tracking-tight">Sẵn sàng học tiếng Khmer?</h2>
-            <p className="text-white/80 mb-6 sm:mb-10 text-base sm:text-xl font-medium max-w-xl mx-auto">Tham gia cùng hàng ngàn học viên đang học mỗi ngày!</p>
-            <Link to="/register"
-              className="inline-block bg-white font-black text-base sm:text-xl px-8 sm:px-12 py-4 sm:py-5 rounded-2xl transition-all hover:scale-105 active:scale-95 shadow-xl"
-              style={{ color: "var(--green)" }}>
-              🎓 Bắt đầu ngay
+        {/* ===== TEXTBOOK SHELF — 100% nhaihsk.com 2-TONE BOOK LAYOUT IN KH LEARN COLORS ===== */}
+        <section>
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-5">
+            <div>
+              <h2 className="text-xl sm:text-2xl font-black tracking-tight">
+                Giáo trình <span className="marker-highlight">KH Learn</span>
+              </h2>
+              <p className="text-xs sm:text-sm font-medium mt-1" style={{ color: "var(--text-muted)" }}>
+                Chọn một tập bài học để luyện từ vựng, flashcard 3D và làm trắc nghiệm phản xạ
+              </p>
+            </div>
+            <Link
+              to="/lessons"
+              className="inline-flex items-center gap-1.5 text-sm font-extrabold hover:underline self-start sm:self-auto"
+              style={{ color: "var(--jade)" }}
+            >
+              Xem toàn bộ lộ trình <ArrowRight size={16} />
             </Link>
           </div>
-        </motion.div>
-      </section>
 
-      {/* Footer */}
-      <footer className="text-center py-8 sm:py-12 text-sm relative z-10" style={{ color: "var(--text-muted)", borderTop: "2px solid var(--border)" }}>
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row justify-between items-center gap-3 sm:gap-4">
-          <p className="font-bold text-xs sm:text-sm">© 2026 KH Learn — Học tiếng Khmer miễn phí 📚</p>
-          <div className="flex gap-4 sm:gap-6 font-bold text-[10px] sm:text-xs uppercase tracking-widest">
-            <a href="#" className="hover:text-green-500">Về chúng tôi</a>
-            <a href="#" className="hover:text-green-500">Điều khoản</a>
-            <a href="#" className="hover:text-green-500">Liên hệ</a>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {LESSONS.slice(0, 6).map((lesson, idx) => {
+              const style = BOOK_COVERS[idx % BOOK_COVERS.length];
+              const wordCount = VOCABULARY.filter((v) => v.lessonId === lesson.id).length;
+              const isDone = completedLessons.includes(lesson.id);
+              const viTitle = VIET_TITLES[lesson.id] || lesson.title;
+
+              return (
+                <motion.div
+                  key={lesson.id}
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: idx * 0.05 }}
+                >
+                  <Link
+                    to={`/lessons/${lesson.id}`}
+                    className="block card-interactive overflow-hidden group"
+                  >
+                    <div
+                      className="speckle-cover p-5 min-h-[144px] flex flex-col justify-between relative"
+                      style={{ backgroundColor: style.bg }}
+                    >
+                      <div className="absolute left-3 top-0 bottom-0 w-[2px] bg-black/20" />
+
+                      <div className="flex items-center justify-between gap-2 pl-2">
+                        <span className="px-2 py-0.5 rounded-[4px] bg-black/25 text-[#F3F8F6] text-[11px] font-extrabold uppercase tracking-wider">
+                          Bài 0{lesson.order} • Lv.{lesson.level}
+                        </span>
+                        {isDone ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[#DCF5EC] text-[#0B5550] border border-[#0F1F38] text-[11px] font-black">
+                            <CheckCircle2 size={12} /> Đã học
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-[4px] bg-[#F5C842] text-[#0F1F38] text-[11px] font-black">
+                            +{lesson.xpReward} XP
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="pl-2 mt-4">
+                        <h3
+                          className="text-2xl sm:text-3xl font-black tracking-tight leading-tight"
+                          style={{ color: style.titleColor }}
+                        >
+                          {viTitle}
+                        </h3>
+                        <p className="khmer-text text-base sm:text-lg font-bold text-[#F3F8F6]/95 mt-0.5">
+                          {lesson.titleKh}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div
+                      className="px-5 py-3 border-t-2 border-[var(--border)] flex items-center justify-between gap-2"
+                      style={{ background: "var(--main-hi)", color: "#0F1F38" }}
+                    >
+                      <div className="flex items-center gap-2 text-xs font-extrabold">
+                        <BookOpen size={15} />
+                        <span>{wordCount} từ vựng</span>
+                        <span className="opacity-50">•</span>
+                        <span>Flashcard & Quiz</span>
+                      </div>
+                      <ArrowRight
+                        size={16}
+                        className="transition-transform group-hover:translate-x-1 flex-shrink-0"
+                      />
+                    </div>
+                  </Link>
+                </motion.div>
+              );
+            })}
           </div>
-        </div>
-      </footer>
-    </div>
+        </section>
+
+        {/* ===== PRACTICE BANNER (Midnight Navy-Jade KH Learn signature banner) ===== */}
+        <section
+          className="card speckle-cover p-5 sm:p-7 flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
+          style={{
+            background: "linear-gradient(135deg, #132B52 0%, #0F6B58 100%)",
+            color: "#F3F8F6",
+          }}
+        >
+          <div className="space-y-1.5">
+            <span className="inline-block px-2.5 py-0.5 rounded-[4px] bg-[#F5C842] text-[#0F1F38] font-black text-xs border border-[#0F1F38]">
+              LUYỆN PHẢN XẠ NHANH
+            </span>
+            <h2 className="text-xl sm:text-2xl font-black tracking-tight">
+              Chinh phục 33 phụ âm & 25 nguyên âm Khmer
+            </h2>
+            <p className="text-xs sm:text-sm text-[#F3F8F6]/90 max-w-xl font-medium">
+              Phân biệt rõ nhóm giọng thanh (A) và giọng trầm (O), xem ký tự chân (ជើង) và làm bài kiểm tra nghe phát âm chuẩn ngay trên điện thoại.
+            </p>
+          </div>
+          <button
+            onClick={() => navigate("/alphabet")}
+            className="btn-gold w-full md:w-auto flex-shrink-0 text-sm sm:text-base"
+          >
+            Vào luyện chữ cái <ArrowRight size={17} />
+          </button>
+        </section>
+
+        {/* ===== QUICK STUDY TOOLS GRID ===== */}
+        <section>
+          <div className="mb-4">
+            <h2 className="text-xl sm:text-2xl font-black tracking-tight">
+              Công cụ học tập
+            </h2>
+            <p className="text-xs sm:text-sm font-medium mt-0.5" style={{ color: "var(--text-muted)" }}>
+              Mở nhanh từng kỹ năng bạn muốn rèn luyện hôm nay
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            {quickTools.map((tool) => {
+              const Icon = tool.icon;
+              return (
+                <Link
+                  key={tool.to}
+                  to={tool.to}
+                  className="card-interactive p-4 sm:p-5 flex flex-col justify-between gap-4 group"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div
+                      className="w-11 h-11 rounded-[var(--radius-base)] border-2 border-[var(--border)] flex items-center justify-center flex-shrink-0"
+                      style={{ background: tool.bg }}
+                    >
+                      <Icon size={21} />
+                    </div>
+                    <span className="badge text-[10px] hidden sm:inline-flex" style={{ background: "var(--bg-secondary)" }}>
+                      {tool.badge}
+                    </span>
+                  </div>
+                  <div>
+                    <h3 className="font-black text-sm sm:text-base group-hover:underline">
+                      {tool.title}
+                    </h3>
+                    <p className="text-xs font-medium mt-0.5" style={{ color: "var(--text-muted)" }}>
+                      {tool.sub}
+                    </p>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      </div>
+    </AppShell>
   );
 }

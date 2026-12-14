@@ -22,8 +22,17 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <Toaster
         position="top-center"
         toastOptions={{
-          duration: 3000,
-          style: { background: "#1a1a2e", color: "#fff", borderRadius: "16px", padding: "12px 20px" },
+          duration: 2800,
+          style: {
+            background: "#0F1F38",
+            color: "#F3F8F6",
+            borderRadius: "6px",
+            border: "2px solid #0F1F38",
+            boxShadow: "4px 4px 0 #9FC5B9",
+            padding: "10px 16px",
+            fontWeight: 700,
+            fontSize: "14px",
+          },
         }}
       />
     </ThemeProvider>

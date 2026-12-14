@@ -1,243 +1,725 @@
-import { Link, useLocation } from "react-router-dom";
-import { useState, useEffect } from "react";
-import { useStore } from "@/store/useStore";
-import { cn } from "@/lib/utils";
-import { BookOpen, Home, Trophy, User, Zap, BarChart2, Library, Heart, Menu, Type } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useState, useEffect, ReactNode } from "react";
+import { useStore, UIFont, FontScale } from "@/store/useStore";
+import { cn, formatXP, playTTS } from "@/lib/utils";
+import {
+  Home,
+  BookOpen,
+  Type,
+  Library,
+  BookMarked,
+  Trophy,
+  BarChart2,
+  User as UserIcon,
+  Menu,
+  X,
+  Settings,
+  Zap,
+  Flame,
+  Sun,
+  Moon,
+  LogIn,
+  LogOut,
+  Sparkles,
+  Check,
+} from "lucide-react";
+import toast from "react-hot-toast";
 
-const navItems = [
-  { href: "/learn", icon: Home, label: "Trang chủ" },
-  { href: "/lessons", icon: BookOpen, label: "Bài học" },
-  { href: "/alphabet", icon: Type, label: "Chữ cái" },
-  { href: "/stories", icon: BookOpen, label: "Truyện" },
-  { href: "/vocabulary", icon: Library, label: "Từ điển" },
-  { href: "/leaderboard", icon: Trophy, label: "Xếp hạng" },
-  { href: "/stats", icon: BarChart2, label: "Thống kê" },
-  { href: "/profile", icon: User, label: "Hồ sơ" },
+export const navItems = [
+  { href: "/", matchPaths: ["/", "/learn"], icon: Home, label: "Trang chủ", shortLabel: "Trang chủ" },
+  { href: "/lessons", matchPaths: ["/lessons"], icon: BookOpen, label: "Bài học", shortLabel: "Bài học" },
+  { href: "/alphabet", matchPaths: ["/alphabet"], icon: Type, label: "Chữ cái", shortLabel: "Chữ cái" },
+  { href: "/vocabulary", matchPaths: ["/vocabulary"], icon: Library, label: "Từ điển", shortLabel: "Từ điển" },
+  { href: "/stories", matchPaths: ["/stories"], icon: BookMarked, label: "Truyện", shortLabel: "Truyện" },
+  { href: "/leaderboard", matchPaths: ["/leaderboard"], icon: Trophy, label: "Xếp hạng", shortLabel: "Xếp hạng" },
+  { href: "/stats", matchPaths: ["/stats"], icon: BarChart2, label: "Thống kê", shortLabel: "Thống kê" },
+  { href: "/profile", matchPaths: ["/profile"], icon: UserIcon, label: "Hồ sơ", shortLabel: "Hồ sơ" },
 ];
 
-export function Sidebar() {
-  const location = useLocation();
-  const pathname = location.pathname;
-  const { user, hearts, theme, toggleTheme, deviceOS, setDeviceOS } = useStore();
-  const [isCollapsed, setIsCollapsed] = useState(false);
-  const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const [isMounted, setIsMounted] = useState(false);
+const mobileBottomItems = navItems.slice(0, 5);
 
-  useEffect(() => {
-    setIsMounted(true);
-    const isMobile = window.innerWidth < 768;
-    if (!isMobile) {
-      const saved = localStorage.getItem("sidebar_collapsed");
-      setIsCollapsed(saved === "true");
-    }
-  }, []);
+function isRouteActive(pathname: string, matchPaths: string[]) {
+  return matchPaths.some((p) =>
+    p === "/" ? pathname === "/" : pathname === p || pathname.startsWith(p + "/")
+  );
+}
 
-  useEffect(() => {
-    if (!isMounted) return;
-    const isMobile = window.innerWidth < 768;
-    if (!isMobile) {
-      localStorage.setItem("sidebar_collapsed", String(isCollapsed));
-      document.documentElement.style.setProperty('--sidebar-width', isCollapsed ? '80px' : '256px');
-    }
-  }, [isCollapsed, isMounted]);
+interface SettingsModalProps {
+  open: boolean;
+  onClose: () => void;
+}
 
-  // Close mobile sidebar when route changes
-  useEffect(() => {
-    setIsMobileOpen(false);
-  }, [pathname]);
+function SettingsModal({ open, onClose }: SettingsModalProps) {
+  const {
+    theme,
+    setTheme,
+    uiFont,
+    setUIFont,
+    fontScale,
+    setFontScale,
+    showPhonetic,
+    togglePhonetic,
+    ttsVoice,
+    setTTSVoice,
+    ttsRate,
+    setTTSRate,
+    user,
+    setUser,
+    logout,
+  } = useStore();
+  const navigate = useNavigate();
 
-  const handleToggle = () => {
-    const isMobile = window.innerWidth < 768;
-    if (isMobile) {
-      setIsMobileOpen(!isMobileOpen);
-    } else {
-      setIsCollapsed(!isCollapsed);
-    }
+  if (!open) return null;
+
+  const fonts: { id: UIFont; label: string; sample: string }[] = [
+    { id: "be-vietnam", label: "Be Vietnam", sample: "Rõ nét" },
+    { id: "itim", label: "Itim", sample: "Vẽ tay" },
+    { id: "nunito", label: "Nunito", sample: "Tròn trịa" },
+  ];
+
+  const scales: FontScale[] = [100, 110, 120];
+
+  const handleQuickDemo = () => {
+    setUser({
+      id: "demo-1",
+      name: "Học Viên Demo",
+      email: "demo@khmerlearn.com",
+      xp: 250,
+      level: 3,
+      streakDays: 7,
+      hearts: 5,
+      role: "USER",
+    });
+    toast.success("Đã bật chế độ học thử Demo!");
+    onClose();
   };
 
-  if (!isMounted) {
-    return (
-      <>
-        {/* Mobile Hamburger button placeholder */}
-        <div className="md:hidden fixed left-4 top-3 z-[60]">
-          <button className="p-2 rounded-xl shadow-sm border" style={{ background: "var(--card)", borderColor: "var(--border)" }}>
-            <Menu size={24} />
-          </button>
-        </div>
-      </>
-    );
-  }
+  const handleLogout = async () => {
+    try {
+      const { auth, signOut } = await import("@/lib/firebase");
+      if (auth) await signOut(auth).catch(() => {});
+    } catch {
+      // ignore if firebase not configured locally
+    }
+    logout();
+    toast.success("Đã đăng xuất!");
+    onClose();
+    navigate("/");
+  };
 
   return (
-    <>
-      {/* Mobile Overlay Background */}
-      {isMobileOpen && (
-        <div
-          className="fixed inset-0 bg-black/50 z-40 md:hidden"
-          onClick={() => setIsMobileOpen(false)}
-        />
-      )}
-
-      {/* Sidebar Drawer */}
-      <aside className={cn(
-        "sidebar fixed left-0 top-0 h-full flex flex-col py-6 px-3 z-50 transition-all duration-300 border-r-2",
-        // Mobile: hidden by default, show when open
-        "md:translate-x-0",
-        isMobileOpen ? "translate-x-0 w-64 shadow-2xl" : "-translate-x-full md:translate-x-0",
-        // Desktop: collapsed or expanded
-        isCollapsed ? "md:w-20" : "md:w-64"
-      )}
-        style={{ background: "var(--card)", borderColor: "var(--border)" }}>
-
-        {/* Header with Toggle */}
-        <div className={cn("flex items-center mb-8 px-2", isCollapsed && !isMobileOpen ? "flex-col gap-2 justify-center" : "justify-between")}>
-          {(!isCollapsed || isMobileOpen) && (
-            <Link to="/learn" className="flex items-center gap-3 overflow-hidden group/logo">
-              {/* KH Learn Logo Image */}
-              <img src="/kh-learn-logo.png" className="w-11 h-11 rounded-2xl object-cover shadow-lg ring-1 ring-black/5 dark:ring-white/15 transition-transform duration-200 group-hover/logo:scale-110" alt="KH Learn Logo" />
-              <div className="flex flex-col leading-tight">
-                <span className="text-lg font-black whitespace-nowrap tracking-tight"
-                  style={{
-                    background: "linear-gradient(135deg, #10B981, #F5C842)",
-                    WebkitBackgroundClip: "text",
-                    WebkitTextFillColor: "transparent",
-                    backgroundClip: "text"
-                  }}>KH Learn</span>
-                <span className="text-[9px] font-bold uppercase tracking-widest whitespace-nowrap" style={{ color: "var(--text-muted)" }}>Khmer Language</span>
-              </div>
-            </Link>
-          )}
-          {/* Mini logo when collapsed on desktop */}
-          {isCollapsed && !isMobileOpen && (
-            <Link to="/learn" className="group/logo">
-              <img src="/kh-learn-logo.png" className="w-11 h-11 rounded-2xl object-cover shadow-lg ring-1 ring-black/5 dark:ring-white/15 transition-transform duration-200 group-hover/logo:scale-110" alt="KH Learn Logo" />
-            </Link>
-          )}
+    <div
+      className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-[2px] p-0 sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full sm:max-w-md bg-[var(--card)] border-t-2 sm:border-2 border-[var(--border)] rounded-t-xl sm:rounded-[var(--radius-base)] shadow-[var(--shadow-ink)] p-5 sm:p-6 max-h-[88dvh] overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between pb-4 mb-5 border-b-2 border-[var(--border-soft)]">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-[var(--radius-base)] bg-[var(--main-hi)] border-2 border-[var(--border)] flex items-center justify-center text-[#0F1F38]">
+              <Settings size={18} />
+            </div>
+            <div>
+              <h2 className="text-lg font-black leading-tight">Cài đặt hiển thị</h2>
+              <p className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
+                Tùy chỉnh giao diện KH Learn của bạn
+              </p>
+            </div>
+          </div>
           <button
-            onClick={handleToggle}
-            className={cn("p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-gray-500", isCollapsed && !isMobileOpen ? "" : "mx-auto")}
+            onClick={onClose}
+            aria-label="Đóng cài đặt"
+            className="w-9 h-9 rounded-[var(--radius-base)] border-2 border-[var(--border)] bg-[var(--bg-secondary)] flex items-center justify-center hover:bg-[var(--sidebar-active)] transition-colors"
           >
-            <Menu size={24} />
+            <X size={18} />
           </button>
         </div>
 
-        {/* Nav */}
-        <nav className="flex-1 space-y-1">
-          {navItems.map(({ href, icon: Icon, label }) => {
-            const active = pathname === href || pathname.startsWith(href + "/");
-            return (
-              <Link key={href} to={href}
+        <div className="space-y-5">
+          {/* Theme */}
+          <div>
+            <label className="block text-xs font-extrabold uppercase tracking-wider mb-2" style={{ color: "var(--text-muted)" }}>
+              Chế độ màu
+            </label>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                onClick={() => setTheme("light")}
                 className={cn(
-                  "nav-item flex-row text-sm py-3 px-3 relative group",
-                  active && "active",
-                  isCollapsed && !isMobileOpen ? "justify-center md:justify-center" : "justify-start"
+                  "flex items-center justify-center gap-2 py-2.5 px-3 rounded-[var(--radius-base)] border-2 border-[var(--border)] font-bold text-sm transition-all",
+                  theme === "light"
+                    ? "bg-[var(--jade)] text-white shadow-none translate-x-[2px] translate-y-[2px]"
+                    : "bg-[var(--bg-secondary)] shadow-[var(--shadow-sm)]"
                 )}
-                style={active ? { background: "rgba(88,204,2,0.12)", color: "var(--green)" } : {}}>
-                <Icon size={22} className={cn("flex-shrink-0", active ? "text-green-500" : "text-gray-400")} />
-                {(!isCollapsed || isMobileOpen) && <span className="font-bold whitespace-nowrap ml-3">{label}</span>}
+              >
+                <Sun size={16} /> Ngọc sáng
+              </button>
+              <button
+                onClick={() => setTheme("dark")}
+                className={cn(
+                  "flex items-center justify-center gap-2 py-2.5 px-3 rounded-[var(--radius-base)] border-2 border-[var(--border)] font-bold text-sm transition-all",
+                  theme === "dark"
+                    ? "bg-[var(--jade-bright)] text-[#09171E] shadow-none translate-x-[2px] translate-y-[2px]"
+                    : "bg-[var(--bg-secondary)] shadow-[var(--shadow-sm)]"
+                )}
+              >
+                <Moon size={16} /> Navy đêm
+              </button>
+            </div>
+          </div>
 
-                {/* Tooltip when collapsed on desktop */}
-                {isCollapsed && !isMobileOpen && (
-                  <div className="absolute left-full ml-4 px-3 py-2 bg-gray-800 text-white text-xs rounded-lg opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap z-[100]">
-                    {label}
-                  </div>
+          {/* Font family */}
+          <div>
+            <label className="block text-xs font-extrabold uppercase tracking-wider mb-2" style={{ color: "var(--text-muted)" }}>
+              Phông chữ giao diện
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              {fonts.map((f) => (
+                <button
+                  key={f.id}
+                  onClick={() => setUIFont(f.id)}
+                  className={cn(
+                    "flex flex-col items-center py-2.5 px-2 rounded-[var(--radius-base)] border-2 border-[var(--border)] transition-all",
+                    uiFont === f.id
+                      ? "bg-[var(--main-hi)] text-[#0F1F38]"
+                      : "bg-[var(--bg-secondary)] hover:bg-[var(--sidebar-active)]"
+                  )}
+                >
+                  <span className="font-extrabold text-xs">{f.label}</span>
+                  <span className="text-[11px] opacity-75">{f.sample}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Font Scale */}
+          <div>
+            <label className="block text-xs font-extrabold uppercase tracking-wider mb-2" style={{ color: "var(--text-muted)" }}>
+              Cỡ chữ hiển thị
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              {scales.map((sc) => (
+                <button
+                  key={sc}
+                  onClick={() => setFontScale(sc)}
+                  className={cn(
+                    "py-2 rounded-[var(--radius-base)] border-2 border-[var(--border)] font-extrabold text-sm transition-all",
+                    fontScale === sc
+                      ? "bg-[var(--jade)] text-white dark:bg-[var(--jade-bright)] dark:text-[#09171E]"
+                      : "bg-[var(--bg-secondary)]"
+                  )}
+                >
+                  {sc}%
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Khmer TTS Voice & Speed */}
+          <div>
+            <label className="block text-xs font-extrabold uppercase tracking-wider mb-2" style={{ color: "var(--text-muted)" }}>
+              Giọng đọc Khmer (Neural miễn phí)
+            </label>
+            <div className="grid grid-cols-2 gap-2 mb-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setTTSVoice("female");
+                  playTTS("សួស្ដី", "km", { voice: "female", rate: ttsRate });
+                }}
+                className={cn(
+                  "py-2 px-3 rounded-[var(--radius-base)] border-2 border-[var(--border)] font-extrabold text-xs transition-all",
+                  ttsVoice === "female"
+                    ? "bg-[var(--jade)] text-white dark:bg-[var(--jade-bright)] dark:text-[#09171E]"
+                    : "bg-[var(--bg-secondary)]"
                 )}
+              >
+                Nữ (Sreymom)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTTSVoice("male");
+                  playTTS("សួស្ដី", "km", { voice: "male", rate: ttsRate });
+                }}
+                className={cn(
+                  "py-2 px-3 rounded-[var(--radius-base)] border-2 border-[var(--border)] font-extrabold text-xs transition-all",
+                  ttsVoice === "male"
+                    ? "bg-[var(--jade)] text-white dark:bg-[var(--jade-bright)] dark:text-[#09171E]"
+                    : "bg-[var(--bg-secondary)]"
+                )}
+              >
+                Nam (Piseth)
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setTTSRate("normal")}
+                className={cn(
+                  "py-1.5 px-3 rounded-[var(--radius-base)] border-2 border-[var(--border)] font-bold text-xs transition-all",
+                  ttsRate === "normal"
+                    ? "bg-[var(--main-hi)] text-[#0F1F38]"
+                    : "bg-[var(--bg-secondary)]"
+                )}
+              >
+                Tốc độ chuẩn
+              </button>
+              <button
+                type="button"
+                onClick={() => setTTSRate("slow")}
+                className={cn(
+                  "py-1.5 px-3 rounded-[var(--radius-base)] border-2 border-[var(--border)] font-bold text-xs transition-all",
+                  ttsRate === "slow"
+                    ? "bg-[var(--main-hi)] text-[#0F1F38]"
+                    : "bg-[var(--bg-secondary)]"
+                )}
+              >
+                Đọc chậm dễ nghe
+              </button>
+            </div>
+          </div>
+
+          {/* Phonetic toggle */}
+          <div className="flex items-center justify-between p-3.5 rounded-[var(--radius-base)] border-2 border-[var(--border)] bg-[var(--bg-secondary)]">
+            <div>
+              <p className="font-bold text-sm">Hiển thị phiên âm tiếng Việt</p>
+              <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                Hiện cách đọc dưới mỗi từ Khmer
+              </p>
+            </div>
+            <button
+              onClick={togglePhonetic}
+              className={cn(
+                "w-12 h-7 rounded-full border-2 border-[var(--border)] relative transition-colors flex-shrink-0",
+                showPhonetic ? "bg-[var(--jade)]" : "bg-[var(--card)]"
+              )}
+              aria-label="Bật tắt phiên âm"
+            >
+              <span
+                className={cn(
+                  "absolute top-0.5 w-5 h-5 rounded-full bg-[var(--card)] border-2 border-[var(--border)] transition-transform flex items-center justify-center",
+                  showPhonetic ? "translate-x-5" : "translate-x-0.5"
+                )}
+              >
+                {showPhonetic && <Check size={10} />}
+              </span>
+            </button>
+          </div>
+
+          {/* Account actions */}
+          <div className="pt-2 border-t-2 border-[var(--border-soft)] flex flex-col gap-2.5">
+            {user ? (
+              <button onClick={handleLogout} className="btn-danger w-full text-sm">
+                <LogOut size={16} /> Đăng xuất ({user.name})
+              </button>
+            ) : (
+              <div className="grid grid-cols-2 gap-2.5">
+                <button onClick={handleQuickDemo} className="btn-gold text-sm px-3">
+                  <Sparkles size={16} /> Dùng Demo
+                </button>
+                <Link to="/login" onClick={onClose} className="btn-primary text-sm px-3">
+                  <LogIn size={16} /> Đăng nhập
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function AppFooter() {
+  return (
+    <footer
+      className="mt-auto border-t-2 border-[var(--border)]"
+      style={{ background: "var(--sidebar)" }}
+    >
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 text-sm">
+          <div>
+            <div className="flex items-center gap-2.5 mb-3">
+              <img
+                src="/kh-learn-logo.png"
+                alt="KH Learn"
+                className="w-9 h-9 rounded-[var(--radius-base)] border-2 border-[var(--border)] object-cover"
+              />
+              <div>
+                <p className="font-black text-base leading-none">KH Learn</p>
+                <p className="text-[11px] font-semibold mt-0.5" style={{ color: "var(--jade)" }}>
+                  Học tiếng Khmer miễn phí
+                </p>
+              </div>
+            </div>
+            <p className="text-xs leading-relaxed" style={{ color: "var(--text-muted)" }}>
+              Nền tảng học tiếng Khmer trực quan với giáo trình phân cấp, bảng chữ cái chuẩn âm, flashcard 3D và truyện song ngữ.
+            </p>
+          </div>
+
+          <div>
+            <p className="font-black text-xs uppercase tracking-wider mb-2.5">Lộ trình học</p>
+            <ul className="space-y-1.5 text-xs font-semibold" style={{ color: "var(--text-muted)" }}>
+              <li><Link to="/lessons" className="hover:underline hover:text-[var(--text)]">Danh sách bài học</Link></li>
+              <li><Link to="/alphabet" className="hover:underline hover:text-[var(--text)]">Bảng chữ cái (33 + 25)</Link></li>
+              <li><Link to="/vocabulary" className="hover:underline hover:text-[var(--text)]">Từ điển & Phát âm</Link></li>
+              <li><Link to="/stories" className="hover:underline hover:text-[var(--text)]">Truyện đọc song ngữ</Link></li>
+            </ul>
+          </div>
+
+          <div>
+            <p className="font-black text-xs uppercase tracking-wider mb-2.5">Cộng đồng</p>
+            <ul className="space-y-1.5 text-xs font-semibold" style={{ color: "var(--text-muted)" }}>
+              <li><Link to="/leaderboard" className="hover:underline hover:text-[var(--text)]">Bảng xếp hạng XP</Link></li>
+              <li><Link to="/stats" className="hover:underline hover:text-[var(--text)]">Thống kê học tập</Link></li>
+              <li><Link to="/profile" className="hover:underline hover:text-[var(--text)]">Hồ sơ & Thành tích</Link></li>
+            </ul>
+          </div>
+
+          <div>
+            <p className="font-black text-xs uppercase tracking-wider mb-2.5">Trải nghiệm nhanh</p>
+            <p className="text-xs leading-relaxed mb-3" style={{ color: "var(--text-muted)" }}>
+              Hỗ trợ học mượt trên điện thoại, máy tính bảng và máy tính bàn.
+            </p>
+            <div className="inline-flex items-center gap-1.5 badge badge-green">
+              <Sparkles size={12} /> 100% Miễn phí
+            </div>
+          </div>
+        </div>
+
+        <div
+          className="mt-6 pt-4 border-t border-[var(--border-soft)] flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-semibold"
+          style={{ color: "var(--text-muted)" }}
+        >
+          <span>© 2026 KH Learn — Học tiếng Khmer mỗi ngày</span>
+          <span className="khmer-text text-sm">សួស្ដី • Chúc bạn học tốt!</span>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+interface AppShellProps {
+  children: ReactNode;
+  hideBottomNav?: boolean;
+  showFooter?: boolean;
+  pageTitle?: string;
+}
+
+export function AppShell({
+  children,
+  hideBottomNav = false,
+  showFooter = true,
+  pageTitle,
+}: AppShellProps) {
+  const { pathname } = useLocation();
+  const { user, theme, toggleTheme } = useStore();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  useEffect(() => {
+    setDrawerOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    document.body.style.overflow = drawerOpen || settingsOpen ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [drawerOpen, settingsOpen]);
+
+  const currentNav = navItems.find((n) => isRouteActive(pathname, n.matchPaths));
+
+  return (
+    <div className="min-h-[100dvh] flex flex-col">
+      {/* ===== DESKTOP LEFT ICON RAIL (>= 1024px) — 100% nhaihsk.com layout in KH Learn Jade/Navy ===== */}
+      <aside
+        className="hidden lg:flex fixed left-0 top-0 bottom-0 z-50 flex-col items-center py-3 px-2 border-r-2 border-[var(--border)] select-none"
+        style={{ width: "var(--sidebar-rail-width)", background: "var(--sidebar)" }}
+      >
+        <Link
+          to="/"
+          className="mb-3 group flex flex-col items-center gap-1"
+          title="KH Learn – Trang chủ"
+        >
+          <img
+            src="/kh-learn-logo.png"
+            alt="KH Learn"
+            className="w-11 h-11 rounded-[var(--radius-base)] border-2 border-[var(--border)] shadow-[var(--shadow-sm)] object-cover transition-transform group-hover:translate-x-[1px] group-hover:translate-y-[1px] group-hover:shadow-none"
+          />
+          <span className="text-[10px] font-black tracking-tight">KH Learn</span>
+        </Link>
+
+        <nav className="flex-1 w-full flex flex-col items-center gap-1 overflow-y-auto no-scrollbar py-1">
+          {navItems.map(({ href, matchPaths, icon: Icon, shortLabel }) => {
+            const active = isRouteActive(pathname, matchPaths);
+            return (
+              <Link
+                key={href}
+                to={href}
+                className={cn(
+                  "w-full flex flex-col items-center justify-center gap-1 py-2 px-0.5 rounded-[var(--radius-base)] transition-all text-center",
+                  active
+                    ? "bg-[var(--jade)] text-white dark:bg-[var(--jade-bright)] dark:text-[#09171E] border-2 border-[var(--border)] shadow-[var(--shadow-sm)] font-extrabold"
+                    : "border-2 border-transparent hover:bg-[var(--bg)] hover:border-[var(--border-soft)] font-semibold text-[var(--text-muted)] hover:text-[var(--text)]"
+                )}
+              >
+                <Icon size={19} strokeWidth={active ? 2.4 : 2} />
+                <span className="text-[10px] leading-tight whitespace-nowrap">
+                  {shortLabel}
+                </span>
               </Link>
             );
           })}
         </nav>
 
-        {/* User info */}
-        {user && (!isCollapsed || isMobileOpen) && (
-          <div className="mt-4 p-4 rounded-3xl space-y-3 shadow-sm border border-gray-100 dark:border-gray-700"
-            style={{ background: "var(--bg-secondary)" }}>
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl flex items-center justify-center text-lg overflow-hidden border-2 border-white shadow-sm flex-shrink-0"
-                style={{ background: "var(--green)" }}>
-                {user.avatar ? <img src={user.avatar} alt="" className="w-full h-full object-cover" /> : "👤"}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="font-black text-sm truncate">{user.name}</p>
-                <div className="flex items-center gap-1.5">
-                  <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse flex-shrink-0" />
-                  <p className="text-[10px] font-bold uppercase tracking-wider truncate" style={{ color: "var(--text-muted)" }}>
-                    Lv. {user.level}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-gray-500">Sinh lực</span>
-                <div className="flex gap-1 flex-shrink-0">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <Heart key={i} size={12} className={cn(i < hearts ? "text-red-500 fill-red-500" : "text-gray-300")} />
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Theme toggle */}
-        <button onClick={toggleTheme}
-          className={cn(
-            "mt-3 w-full py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:scale-[1.02] active:scale-95 shadow-sm border border-gray-100 dark:border-gray-700",
-            isCollapsed && !isMobileOpen ? "px-0 flex justify-center" : "px-4"
-          )}
-          style={{ background: "var(--card)", color: "var(--text-muted)" }}>
-          {isCollapsed && !isMobileOpen
-            ? (theme === "light" ? "🌙" : "☀️")
-            : (theme === "light" ? "🌙 Dark Mode" : "☀️ Light Mode")}
-        </button>
-
-        {/* Device Switcher */}
-        <button
-          onClick={() => {
-            const nextOS = deviceOS === "ios" ? "android" : (deviceOS === "android" ? "desktop" : "ios");
-            setDeviceOS(nextOS);
-          }}
-          className={cn(
-            "mt-2 w-full py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:scale-[1.02] active:scale-95 shadow-sm border border-gray-100 dark:border-gray-700 flex items-center justify-center gap-2",
-            isCollapsed && !isMobileOpen ? "px-0" : "px-4"
-          )}
-          style={{ background: "var(--card)", color: "var(--text-muted)" }}>
-          {isCollapsed && !isMobileOpen
-            ? (deviceOS === "ios" ? "🍎" : (deviceOS === "android" ? "🤖" : "💻"))
-            : (
-              <>
-                {deviceOS === "ios" ? "🍎 iPhone UI" : (deviceOS === "android" ? "🤖 Android UI" : "💻 Desktop UI")}
-              </>
-            )
-          }
-        </button>
+        <div className="pt-2 mt-1 border-t-2 border-[var(--border-soft)] w-full flex flex-col items-center gap-1">
+          <button
+            onClick={() => setSettingsOpen(true)}
+            className="w-full flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-[var(--radius-base)] border-2 border-transparent hover:bg-[var(--bg)] hover:border-[var(--border)] transition-all font-semibold text-[var(--text-muted)] hover:text-[var(--text)]"
+          >
+            <Settings size={19} />
+            <span className="text-[10px] leading-tight">Cài đặt</span>
+          </button>
+        </div>
       </aside>
 
-      {/* Mobile Top Header (Floating Hamburger) */}
-      <div
-        className="md:hidden fixed left-4 z-[60]"
+      {/* ===== MOBILE SLIDE-OUT DRAWER (< 1024px) — 100% nhaihsk.com tile grid style ===== */}
+      {drawerOpen && (
+        <div
+          className="fixed inset-0 z-[90] bg-black/45 backdrop-blur-[2px] lg:hidden"
+          onClick={() => setDrawerOpen(false)}
+        />
+      )}
+      <aside
+        className={cn(
+          "fixed left-0 top-0 bottom-0 z-[100] w-[280px] max-w-[84vw] flex flex-col border-r-2 border-[var(--border)] transition-transform duration-200 ease-out lg:hidden",
+          drawerOpen ? "translate-x-0" : "-translate-x-full"
+        )}
         style={{
-          top: deviceOS === "ios" ? "calc(env(safe-area-inset-top, 47px) + 0.75rem)"
-            : (deviceOS === "auto" ? "calc(env(safe-area-inset-top, 0px) + 0.75rem)" : "0.75rem")
+          background: "var(--bg)",
+          paddingTop: "env(safe-area-inset-top, 0px)",
+          paddingBottom: "env(safe-area-inset-bottom, 0px)",
         }}
       >
-        <button
-          onClick={() => setIsMobileOpen(true)}
-          className={cn(
-            "p-2 rounded-xl shadow-sm border transition-all flex items-center justify-center",
-            isMobileOpen && "opacity-0 pointer-events-none"
-          )}
-          style={{ background: "var(--card)", borderColor: "var(--border)", color: "var(--text)" }}
+        <div
+          className="flex items-center justify-between px-4 h-14 border-b-2 border-[var(--border)]"
+          style={{ background: "var(--sidebar)" }}
         >
-          <Menu size={24} />
-        </button>
+          <Link to="/" className="flex items-center gap-2.5" onClick={() => setDrawerOpen(false)}>
+            <img
+              src="/kh-learn-logo.png"
+              alt="KH Learn"
+              className="w-9 h-9 rounded-[var(--radius-base)] border-2 border-[var(--border)] object-cover"
+            />
+            <div className="leading-tight">
+              <p className="font-black text-base">KH Learn</p>
+              <p className="text-[10px] font-bold" style={{ color: "var(--jade)" }}>
+                Học tiếng Khmer
+              </p>
+            </div>
+          </Link>
+          <button
+            onClick={() => setDrawerOpen(false)}
+            aria-label="Đóng menu"
+            className="w-9 h-9 rounded-[var(--radius-base)] border-2 border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-sm)] flex items-center justify-center"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-3.5">
+          <p className="text-[11px] font-extrabold uppercase tracking-wider mb-2.5 px-1" style={{ color: "var(--text-muted)" }}>
+            Chuyên mục học tập
+          </p>
+          <div className="grid grid-cols-2 gap-2.5">
+            {navItems.map(({ href, matchPaths, icon: Icon, label }) => {
+              const active = isRouteActive(pathname, matchPaths);
+              return (
+                <Link
+                  key={href}
+                  to={href}
+                  onClick={() => setDrawerOpen(false)}
+                  className={cn(
+                    "flex flex-col items-center justify-center gap-1.5 py-3.5 px-2 rounded-[var(--radius-base)] border-2 border-[var(--border)] transition-all min-h-[78px]",
+                    active
+                      ? "bg-[var(--jade)] text-white dark:bg-[var(--jade-bright)] dark:text-[#09171E] shadow-none translate-x-[2px] translate-y-[2px]"
+                      : "bg-[var(--card)] shadow-[var(--shadow-sm)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                  )}
+                >
+                  <Icon size={22} strokeWidth={active ? 2.4 : 2} />
+                  <span className="text-xs font-extrabold text-center leading-tight">{label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+
+        <div
+          className="p-3.5 border-t-2 border-[var(--border)] space-y-2"
+          style={{ background: "var(--sidebar)" }}
+        >
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={toggleTheme}
+              className="flex items-center justify-center gap-1.5 py-2.5 rounded-[var(--radius-base)] border-2 border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-sm)] text-xs font-extrabold"
+            >
+              {theme === "light" ? <Moon size={15} /> : <Sun size={15} />}
+              {theme === "light" ? "Chế độ tối" : "Chế độ sáng"}
+            </button>
+            <button
+              onClick={() => {
+                setDrawerOpen(false);
+                setSettingsOpen(true);
+              }}
+              className="flex items-center justify-center gap-1.5 py-2.5 rounded-[var(--radius-base)] border-2 border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-sm)] text-xs font-extrabold"
+            >
+              <Settings size={15} /> Cài đặt
+            </button>
+          </div>
+          {!user && (
+            <Link
+              to="/login"
+              onClick={() => setDrawerOpen(false)}
+              className="btn-primary w-full text-xs py-2.5 min-h-[40px]"
+            >
+              <LogIn size={15} /> Đăng nhập / Dùng thử
+            </Link>
+          )}
+        </div>
+      </aside>
+
+      {/* ===== MAIN COLUMN ===== */}
+      <div className={cn("app-shell-main", hideBottomNav && "!pb-0")}>
+        {/* Sticky Top Utility Bar (100% nhaihsk.com structure in KH Learn colors) */}
+        <header
+          className="sticky top-0 z-40 border-b-2 border-[var(--border)]"
+          style={{
+            background: "var(--bg)",
+            paddingTop: "env(safe-area-inset-top, 0px)",
+          }}
+        >
+          <div className="h-14 px-3 sm:px-6 lg:px-8 max-w-6xl mx-auto flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                onClick={() => setDrawerOpen(true)}
+                aria-label="Mở menu"
+                className="lg:hidden w-10 h-10 rounded-[var(--radius-base)] border-2 border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-sm)] flex items-center justify-center flex-shrink-0 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+              >
+                <Menu size={20} />
+              </button>
+
+              <Link to="/" className="lg:hidden flex items-center gap-1.5 flex-shrink-0">
+                <img
+                  src="/kh-learn-logo.png"
+                  alt="KH Learn"
+                  className="w-8 h-8 rounded-[var(--radius-base)] border-2 border-[var(--border)] object-cover flex-shrink-0"
+                />
+                <span className="font-black text-sm sm:text-base tracking-tight whitespace-nowrap">KH Learn</span>
+              </Link>
+
+              <div className="hidden lg:flex items-center gap-2.5">
+                <span className="badge badge-green font-extrabold">
+                  {pageTitle || currentNav?.label || "KH Learn"}
+                </span>
+                <span className="text-xs font-semibold" style={{ color: "var(--text-muted)" }}>
+                  Học tiếng Khmer bài bản • Miễn phí
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
+              {user && (
+                <span
+                  className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--radius-base)] border-2 border-[var(--border)] bg-[var(--warning-soft)] text-xs font-black"
+                  style={{ color: "var(--orange)" }}
+                >
+                  <Flame size={14} className="fill-current" /> {user.streakDays}
+                </span>
+              )}
+
+              <Link
+                to={user ? "/stats" : "/login"}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[var(--radius-base)] border-2 border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-sm)] text-xs font-black"
+              >
+                <Zap size={14} style={{ color: "var(--gold-dark)" }} className="fill-current" />
+                <span>{user ? formatXP(user.xp) : "0"}</span>
+              </Link>
+
+              <button
+                onClick={toggleTheme}
+                aria-label="Đổi chế độ sáng/tối"
+                className="hidden sm:flex w-9 h-9 rounded-[var(--radius-base)] border-2 border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-sm)] items-center justify-center hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none transition-all"
+              >
+                {theme === "light" ? <Moon size={16} /> : <Sun size={16} />}
+              </button>
+
+              {user ? (
+                <Link
+                  to="/profile"
+                  className="inline-flex items-center gap-2 h-9 sm:h-10 px-2.5 sm:px-3 rounded-[var(--radius-base)] border-2 border-[var(--border)] bg-[var(--jade-soft)] text-[var(--text)] shadow-[var(--shadow-sm)] font-extrabold text-xs hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none transition-all"
+                >
+                  <span className="w-6 h-6 rounded-[4px] bg-[var(--jade)] text-white flex items-center justify-center font-black text-xs">
+                    {user.name.charAt(0).toUpperCase()}
+                  </span>
+                  <span className="hidden sm:inline max-w-[100px] truncate">{user.name}</span>
+                </Link>
+              ) : (
+                <Link
+                  to="/login"
+                  className="inline-flex items-center gap-1.5 h-9 sm:h-10 px-3 sm:px-4 rounded-[var(--radius-base)] border-2 border-[var(--border)] bg-[var(--jade)] text-white dark:bg-[var(--jade-bright)] dark:text-[#09171E] shadow-[var(--shadow-sm)] font-extrabold text-xs sm:text-sm hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none transition-all"
+                >
+                  <LogIn size={15} />
+                  <span>Đăng nhập</span>
+                </Link>
+              )}
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 w-full">{children}</main>
+
+        {showFooter && <AppFooter />}
       </div>
-    </>
+
+      {/* ===== MOBILE BOTTOM 5-TAB BAR (< 1024px) ===== */}
+      {!hideBottomNav && (
+        <nav className="mobile-bottom-nav lg:hidden" aria-label="Điều hướng nhanh">
+          <div className="grid grid-cols-5 gap-1 max-w-lg mx-auto">
+            {mobileBottomItems.map(({ href, matchPaths, icon: Icon, shortLabel }) => {
+              const active = isRouteActive(pathname, matchPaths);
+              return (
+                <Link
+                  key={href}
+                  to={href}
+                  className={cn(
+                    "flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-[var(--radius-base)] transition-all min-h-[48px]",
+                    active
+                      ? "bg-[var(--jade)] text-white dark:bg-[var(--jade-bright)] dark:text-[#09171E] border-2 border-[var(--border)] font-extrabold"
+                      : "text-[var(--text-muted)] border-2 border-transparent font-semibold"
+                  )}
+                >
+                  <Icon size={18} strokeWidth={active ? 2.4 : 2} />
+                  <span className="text-[10px] leading-tight truncate max-w-full">
+                    {shortLabel}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+
+      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+    </div>
   );
 }
 
-// BottomNav is intentionally removed as all navigation is now handled via the Sidebar drawer.
+export function Sidebar() {
+  return null;
+}
+
 export function BottomNav() {
   return null;
 }

@@ -13,6 +13,11 @@ export interface User {
   role: "USER" | "ADMIN";
 }
 
+export type UIFont = "be-vietnam" | "itim" | "nunito";
+export type FontScale = 100 | 110 | 120;
+export type TTSVoice = "female" | "male";
+export type TTSRate = "normal" | "slow";
+
 interface AppState {
   user: User | null;
   isAuthenticated: boolean;
@@ -21,6 +26,11 @@ interface AppState {
   completedLessons: string[];
   dailyXP: number;
   theme: "light" | "dark";
+  uiFont: UIFont;
+  fontScale: FontScale;
+  showPhonetic: boolean;
+  ttsVoice: TTSVoice;
+  ttsRate: TTSRate;
   deviceOS: "auto" | "ios" | "android" | "desktop";
 
   setUser: (user: User | null) => void;
@@ -31,6 +41,12 @@ interface AppState {
   setCurrentLesson: (id: string | null) => void;
   completeLesson: (id: string) => void;
   toggleTheme: () => void;
+  setTheme: (theme: "light" | "dark") => void;
+  setUIFont: (font: UIFont) => void;
+  setFontScale: (scale: FontScale) => void;
+  togglePhonetic: () => void;
+  setTTSVoice: (voice: TTSVoice) => void;
+  setTTSRate: (rate: TTSRate) => void;
   setDeviceOS: (os: "auto" | "ios" | "android" | "desktop") => void;
   logout: () => void;
 }
@@ -45,6 +61,11 @@ export const useStore = create<AppState>()(
       completedLessons: [],
       dailyXP: 0,
       theme: "light",
+      uiFont: "be-vietnam",
+      fontScale: 100,
+      showPhonetic: true,
+      ttsVoice: "female",
+      ttsRate: "normal",
       deviceOS: "auto",
 
       setUser: (user) => set({ user, isAuthenticated: !!user }),
@@ -69,6 +90,13 @@ export const useStore = create<AppState>()(
         set((state) => ({
           theme: state.theme === "light" ? "dark" : "light",
         })),
+      setTheme: (theme) => set({ theme }),
+      setUIFont: (uiFont) => set({ uiFont }),
+      setFontScale: (fontScale) => set({ fontScale }),
+      togglePhonetic: () =>
+        set((state) => ({ showPhonetic: !state.showPhonetic })),
+      setTTSVoice: (ttsVoice) => set({ ttsVoice }),
+      setTTSRate: (ttsRate) => set({ ttsRate }),
       setDeviceOS: (os) => set({ deviceOS: os }),
       logout: () =>
         set({
@@ -76,7 +104,7 @@ export const useStore = create<AppState>()(
           isAuthenticated: false,
           hearts: 5,
           currentLesson: null,
-          completedLessons: [], // Xóa sạch danh sách bài học đã hoàn thành
+          completedLessons: [],
           dailyXP: 0,
         }),
     }),

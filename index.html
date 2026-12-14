@@ -6,29 +6,32 @@
     <link rel="shortcut icon" href="/favicon.ico?v=2" />
     <link rel="apple-touch-icon" href="/kh-learn-logo.png?v=2" />
     <link rel="manifest" href="/manifest.json" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>KH Learn – Học Tiếng Khmer Miễn Phí</title>
-    <meta name="description" content="Học tiếng Khmer dễ dàng và vui vẻ với phương pháp Duolingo. Từ vựng, bài học, mini game và theo dõi tiến độ." />
-    <meta name="keywords" content="học tiếng Khmer, Khmer learning, language app, duolingo khmer" />
-    <meta name="theme-color" content="#58CC02" />
-    <!-- PWA / Mobile App -->
+    <meta name="description" content="Học tiếng Khmer dễ dàng và bài bản. Từ vựng, bảng chữ cái, flashcard 3D, trắc nghiệm và truyện song ngữ." />
+    <meta name="keywords" content="học tiếng Khmer, Khmer learning, KH Learn, language app" />
+    <meta name="theme-color" content="#F3F8F6" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="KH Learn" />
     <meta name="format-detection" content="telephone=no" />
-    
-    <!-- Google Fonts -->
+
+    <!-- Preload local Suwannaphum Khmer font -->
+    <link rel="preload" href="/fonts/Suwannaphum.ttf" as="font" type="font/ttf" crossorigin />
+
+    <!-- Google Fonts: Be Vietnam Pro, Itim, Nunito, Kantumruy Pro (fallback) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Kantumruy+Pro:wght@400;500;600;700&display=swap">
-    <!-- ResponsiveVoice for High Quality Khmer TTS -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&family=Itim&family=Kantumruy+Pro:wght@400;500;600;700&family=Nunito:wght@500;600;700;800;900&display=swap" />
     <script src="https://code.responsivevoice.org/responsivevoice.js?key=8pI7oXl9"></script>
-    
+
     <style>
       :root {
-        --font-inter: 'Inter', sans-serif;
-        --font-khmer: 'Kantumruy Pro', sans-serif;
+        --font-ui: 'Be Vietnam Pro', system-ui, sans-serif;
+        --font-itim: 'Itim', 'Be Vietnam Pro', system-ui, sans-serif;
+        --font-nunito: 'Nunito', 'Be Vietnam Pro', system-ui, sans-serif;
+        --font-khmer: 'Suwannaphum', 'Kantumruy Pro', 'Khmer OS', system-ui, sans-serif;
       }
     </style>
   </head>

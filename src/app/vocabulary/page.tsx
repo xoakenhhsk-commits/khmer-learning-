@@ -1,117 +1,194 @@
 "use client";
 import { useState } from "react";
-import { Sidebar, BottomNav } from "@/components/Navigation";
-import { VOCABULARY } from "@/lib/data";
+import { AppShell } from "@/components/Navigation";
+import { useKhmerContent } from "@/lib/content";
 import { playTTS, cn } from "@/lib/utils";
-import { motion, AnimatePresence } from "framer-motion";
-import { Search, Volume2, Book, Loader2, Globe } from "lucide-react";
+import { useStore } from "@/store/useStore";
+import { Search, Volume2, Loader2, Eye, EyeOff, X } from "lucide-react";
+
+const VIET_LESSON_LABELS: Record<string, string> = {
+  l1: "Chào hỏi",
+  l2: "Số đếm",
+  l3: "Màu sắc",
+  l4: "Gia đình",
+  l5: "Ẩm thực",
+  l6: "Động vật",
+  l7: "Cơ thể",
+};
 
 export default function VocabularyPage() {
+  const { lessons: LESSONS, vocabulary: VOCABULARY } = useKhmerContent();
+  const { showPhonetic, togglePhonetic } = useStore();
   const [search, setSearch] = useState("");
+  const [lessonFilter, setLessonFilter] = useState<string>("all");
   const [speakingId, setSpeakingId] = useState<string | null>(null);
 
-  const filteredVocab = VOCABULARY.filter(v => 
-    v.khmerWord.toLowerCase().includes(search.toLowerCase()) ||
-    v.meaningVi.toLowerCase().includes(search.toLowerCase()) ||
-    v.phoneticVi.toLowerCase().includes(search.toLowerCase())
-  );
+  const filteredVocab = VOCABULARY.filter((v) => {
+    const matchesLesson = lessonFilter === "all" || v.lessonId === lessonFilter;
+    const q = search.trim().toLowerCase();
+    const matchesQuery =
+      !q ||
+      v.khmerWord.toLowerCase().includes(q) ||
+      v.meaningVi.toLowerCase().includes(q) ||
+      v.phoneticVi.toLowerCase().includes(q);
+    return matchesLesson && matchesQuery;
+  });
 
-  const handleSpeak = async (v: any) => {
+  const handleSpeak = async (v: (typeof VOCABULARY)[0]) => {
     setSpeakingId(v.id);
     await playTTS(v.khmerWord);
     setSpeakingId(null);
   };
 
   return (
-    <div className="flex min-h-screen" style={{ background: "var(--bg)" }}>
-      <Sidebar />
-      
-      <main className="flex-1 ml-0 md:ml-64 main-content">
-        <div className="p-6 max-w-4xl mx-auto">
-          
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 mb-6 sm:mb-8 mt-4">
+    <AppShell pageTitle="Từ điển Khmer">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+        <div className="card p-5 sm:p-6 space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <h1 className="text-2xl sm:text-3xl font-black tracking-tight mb-1">Từ điển Khmer</h1>
-              <p className="text-xs sm:text-sm font-medium" style={{ color: "var(--text-muted)" }}>
-                Tìm kiếm và luyện phát âm tất cả các từ đã học
+              <span className="badge badge-blue mb-2">TRA CỨU NHANH • {VOCABULARY.length} TỪ</span>
+              <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+                Từ điển <span className="marker-highlight">Khmer – Việt</span>
+              </h1>
+              <p className="text-xs sm:text-sm font-medium mt-1" style={{ color: "var(--text-muted)" }}>
+                Gõ tiếng Khmer, phiên âm hoặc nghĩa tiếng Việt — chạm vào thẻ để nghe phát âm ngay
               </p>
             </div>
-            <div className="relative w-full md:w-80">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-              <input 
-                type="text"
-                placeholder="Tìm kiếm từ hoặc nghĩa..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-12 pr-4 py-3 rounded-2xl border-2 border-gray-100 focus:border-blue-400 focus:outline-none transition-all font-medium"
-              />
-            </div>
-          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 pb-24">
-            <AnimatePresence mode="popLayout">
-              {filteredVocab.map((v) => (
-                <motion.div
-                  layout
-                  key={v.id}
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.9 }}
-                  className="card p-5 group hover:border-blue-400 transition-all cursor-pointer relative overflow-hidden"
-                  onClick={() => handleSpeak(v)}
-                >
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="w-12 h-12 rounded-xl flex items-center justify-center text-xl font-black bg-blue-50 text-blue-500">
-                      {v.khmerWord.charAt(0)}
-                    </div>
-                    <button 
-                      className={cn(
-                        "p-2.5 rounded-xl transition-all shadow-sm",
-                        speakingId === v.id 
-                          ? "bg-blue-500 text-white" 
-                          : "bg-gray-50 text-gray-400 group-hover:bg-blue-50 group-hover:text-blue-500"
-                      )}
-                    >
-                      {speakingId === v.id ? <Loader2 size={18} className="animate-spin" /> : <Volume2 size={18} />}
-                    </button>
-                  </div>
-
-                  <h3 className="khmer-text text-2xl font-black mb-1 group-hover:text-blue-600 transition-colors">
-                    {v.khmerWord}
-                  </h3>
-                  <p className="text-xs font-black uppercase tracking-widest text-gray-400 mb-3">
-                    {v.phoneticVi}
-                  </p>
-                  
-                  <div className="flex items-center gap-2">
-                    <div className="px-2 py-0.5 rounded-lg bg-green-50 text-green-600 text-[10px] font-black">
-                      VN
-                    </div>
-                    <p className="text-sm font-bold text-gray-700">{v.meaningVi}</p>
-                  </div>
-
-                  {/* Category Tag */}
-                  <div className="absolute -right-2 -bottom-2 opacity-10 rotate-12 transition-transform group-hover:rotate-0">
-                    <Globe size={80} />
-                  </div>
-                </motion.div>
-              ))}
-            </AnimatePresence>
-          </div>
-
-          {filteredVocab.length === 0 && (
-            <div className="text-center py-20">
-              <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4 text-gray-400">
-                <Search size={40} />
+            <div className="flex items-center gap-2 w-full md:w-auto">
+              <div className="relative flex-1 md:w-72">
+                <Search
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2"
+                  size={18}
+                  style={{ color: "var(--text-muted)" }}
+                />
+                <input
+                  type="search"
+                  placeholder="Tìm từ Khmer, phiên âm, nghĩa..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-full pl-10 pr-9 py-2.5 rounded-[var(--radius-base)] border-2 border-[var(--border)] bg-[var(--bg)] font-semibold text-sm outline-none focus:bg-[var(--card)]"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    aria-label="Xóa tìm kiếm"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1"
+                  >
+                    <X size={15} />
+                  </button>
+                )}
               </div>
-              <h3 className="text-xl font-black text-gray-500">Không tìm thấy từ nào</h3>
-              <p className="text-gray-400 font-medium">Thử tìm kiếm với từ khóa khác nhé!</p>
-            </div>
-          )}
-        </div>
-      </main>
 
-      <BottomNav />
-    </div>
+              <button
+                type="button"
+                onClick={togglePhonetic}
+                className={cn(
+                  "h-11 px-3 rounded-[var(--radius-base)] border-2 border-[var(--border)] font-extrabold text-xs inline-flex items-center gap-1.5 flex-shrink-0",
+                  showPhonetic ? "bg-[var(--main-hi)] text-[#0F1F38]" : "bg-[var(--card)]"
+                )}
+              >
+                {showPhonetic ? <Eye size={15} /> : <EyeOff size={15} />}
+                <span className="hidden sm:inline">Phiên âm</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1">
+            <button
+              onClick={() => setLessonFilter("all")}
+              className={cn(
+                "px-3.5 py-1.5 rounded-[var(--radius-base)] border-2 border-[var(--border)] text-xs font-extrabold whitespace-nowrap flex-shrink-0",
+                lessonFilter === "all"
+                  ? "bg-[var(--jade)] text-white dark:bg-[var(--jade-bright)] dark:text-[#09171E]"
+                  : "bg-[var(--bg-secondary)]"
+              )}
+            >
+              Tất cả ({VOCABULARY.length})
+            </button>
+            {LESSONS.map((l) => (
+              <button
+                key={l.id}
+                onClick={() => setLessonFilter(l.id)}
+                className={cn(
+                  "px-3.5 py-1.5 rounded-[var(--radius-base)] border-2 border-[var(--border)] text-xs font-extrabold whitespace-nowrap flex-shrink-0",
+                  lessonFilter === l.id
+                    ? "bg-[var(--main-hi)] text-[#0F1F38]"
+                    : "bg-[var(--bg-secondary)]"
+                )}
+              >
+                {VIET_LESSON_LABELS[l.id] || l.title}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {filteredVocab.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {filteredVocab.map((v) => (
+              <div
+                key={v.id}
+                onClick={() => handleSpeak(v)}
+                className="card-interactive p-4 cursor-pointer flex flex-col justify-between gap-3"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <span className="badge text-[10px] mb-1.5" style={{ background: "var(--bg-secondary)" }}>
+                      {VIET_LESSON_LABELS[v.lessonId] || v.lessonId}
+                    </span>
+                    <h3 className="khmer-text text-2xl font-bold break-words leading-snug">
+                      {v.khmerWord}
+                    </h3>
+                    {showPhonetic && (
+                      <p className="text-xs font-extrabold mt-0.5" style={{ color: "var(--text-muted)" }}>
+                        / {v.phoneticVi} /
+                      </p>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    aria-label={`Nghe phát âm ${v.khmerWord}`}
+                    className={cn(
+                      "w-11 h-11 rounded-[var(--radius-base)] border-2 border-[var(--border)] flex items-center justify-center flex-shrink-0 shadow-[var(--shadow-sm)]",
+                      speakingId === v.id
+                        ? "bg-[var(--main-hi)] text-[#0F1F38]"
+                        : "bg-[var(--jade-soft)]"
+                    )}
+                  >
+                    {speakingId === v.id ? (
+                      <Loader2 size={18} className="animate-spin" />
+                    ) : (
+                      <Volume2 size={18} />
+                    )}
+                  </button>
+                </div>
+
+                <div className="pt-2.5 border-t-2 border-dashed border-[var(--border-soft)]">
+                  <div className="flex items-center gap-2">
+                    <span className="badge badge-green text-[10px] px-1.5 py-0.5">VN</span>
+                    <p className="text-sm font-extrabold">{v.meaningVi}</p>
+                  </div>
+                  {v.exampleKh && (
+                    <p className="khmer-text text-xs mt-1.5 opacity-80 truncate">
+                      {v.exampleKh}
+                    </p>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="card p-12 text-center space-y-2">
+            <Search size={36} className="mx-auto opacity-40" />
+            <h3 className="text-lg font-black">Không tìm thấy từ phù hợp</h3>
+            <p className="text-sm font-medium" style={{ color: "var(--text-muted)" }}>
+              Thử nhập từ khóa ngắn hơn hoặc chuyển về bộ lọc "Tất cả".
+            </p>
+          </div>
+        )}
+      </div>
+    </AppShell>
   );
 }

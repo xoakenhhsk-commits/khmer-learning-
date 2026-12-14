@@ -3,16 +3,140 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'path';
 import fs from 'fs';
+import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 
-// https://vitejs.dev/config/
+const VOICE_MAP: Record<string, string> = {
+  female: 'km-KH-SreymomNeural',
+  male: 'km-KH-PisethNeural',
+};
+
+const devAudioCache = new Map<string, Buffer>();
+const warmDevClients = new Map<string, MsEdgeTTS>();
+
+async function getWarmDevClient(voiceKey: string): Promise<MsEdgeTTS> {
+  const voice = VOICE_MAP[voiceKey] || VOICE_MAP.female;
+  let client = warmDevClients.get(voice);
+  if (!client) {
+    client = new MsEdgeTTS();
+    await client.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
+    warmDevClients.set(voice, client);
+  }
+  return client;
+}
+
+function normalizeKhmerTTS(raw: string): string {
+  let text = String(raw || '').trim();
+  if (!text) return '';
+  if (text.includes('◌')) text = text.replace(/◌/g, 'អ');
+  if (/^[\u17B6-\u17D3]/.test(text)) text = 'អ' + text;
+  return text;
+}
+
+async function synthEdgeFast(text: string, voiceKey: string, rateMode: string): Promise<Buffer> {
+  const voice = VOICE_MAP[voiceKey] || VOICE_MAP.female;
+  const rate = rateMode === 'slow' ? '-18%' : '+8%';
+
+  const run = async (client: MsEdgeTTS) => {
+    const { audioStream } = client.toStream(text, { rate, volume: '+35%' });
+    const chunks: Buffer[] = [];
+    for await (const chunk of audioStream) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    }
+    const buf = Buffer.concat(chunks);
+    if (buf.length < 200) throw new Error('Empty audio');
+    return buf;
+  };
+
+  try {
+    return await run(await getWarmDevClient(voiceKey));
+  } catch {
+    warmDevClients.delete(voice);
+    return await run(await getWarmDevClient(voiceKey));
+  }
+}
+
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
     {
-      name: 'admin-save-api',
+      name: 'khmer-local-api',
       configureServer(server) {
-        server.middlewares.use((req, res, next) => {
+        // Pre-warm default female Khmer voice in background on dev server startup
+        getWarmDevClient('female').catch(() => {});
+
+        server.middlewares.use(async (req, res, next) => {
+          if (req.url?.startsWith('/api/tts') && req.method === 'GET') {
+            try {
+              const url = new URL(req.url, 'http://localhost');
+              const cleanText = normalizeKhmerTTS(url.searchParams.get('text') || '');
+              const lang = url.searchParams.get('lang') || 'km';
+              const voiceKey = url.searchParams.get('voice') || 'female';
+              const rateMode = url.searchParams.get('rate') || 'normal';
+
+              if (!cleanText) {
+                res.statusCode = 400;
+                res.end(JSON.stringify({ error: 'Missing text' }));
+                return;
+              }
+
+              const cacheKey = `${lang}|${voiceKey}|${rateMode}|${cleanText}`;
+              const cached = devAudioCache.get(cacheKey);
+              if (cached) {
+                res.setHeader('Content-Type', 'audio/mpeg');
+                res.setHeader('Content-Length', String(cached.byteLength));
+                res.setHeader('X-TTS-Provider', 'edge-cache');
+                res.setHeader('Cache-Control', 'public, max-age=86400');
+                res.end(cached);
+                return;
+              }
+
+              let audioBuffer: Buffer | null = null;
+              let provider = 'edge';
+
+              try {
+                audioBuffer = await synthEdgeFast(cleanText, voiceKey, rateMode);
+              } catch {
+                // fallback to Google TTS
+              }
+
+              if (!audioBuffer) {
+                provider = 'google';
+                const gUrl = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(cleanText)}&tl=${lang}&client=gtx`;
+                const gRes = await fetch(gUrl, {
+                  headers: {
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+                    Referer: 'https://translate.google.com/',
+                  },
+                });
+                if (gRes.ok) audioBuffer = Buffer.from(await gRes.arrayBuffer());
+              }
+
+              if (!audioBuffer) {
+                res.statusCode = 502;
+                res.end(JSON.stringify({ error: 'TTS unavailable' }));
+                return;
+              }
+
+              if (devAudioCache.size > 300) {
+                const firstKey = devAudioCache.keys().next().value;
+                if (firstKey) devAudioCache.delete(firstKey);
+              }
+              devAudioCache.set(cacheKey, audioBuffer);
+
+              res.setHeader('Content-Type', 'audio/mpeg');
+              res.setHeader('Content-Length', String(audioBuffer.byteLength));
+              res.setHeader('X-TTS-Provider', provider);
+              res.setHeader('Cache-Control', 'public, max-age=86400');
+              res.end(audioBuffer);
+              return;
+            } catch (err: any) {
+              res.statusCode = 500;
+              res.end(JSON.stringify({ error: err?.message || 'TTS error' }));
+              return;
+            }
+          }
+
           if (req.url === '/api/admin/save' && req.method === 'POST') {
             let body = '';
             req.on('data', chunk => { body += chunk.toString(); });
@@ -75,24 +199,6 @@ export default defineConfig({
   server: {
     port: 3000,
     host: true,
-    proxy: {
-      '/api/tts': {
-        target: 'https://translate.google.com',
-        changeOrigin: true,
-        rewrite: (path) => {
-          const url = new URL(path, 'http://localhost');
-          const text = url.searchParams.get('text') || '';
-          const lang = url.searchParams.get('lang') || 'km';
-          return `/translate_tts?ie=UTF-8&q=${encodeURIComponent(text)}&tl=${lang}&client=gtx`;
-        },
-        configure: (proxy, _options) => {
-          proxy.on('proxyReq', (proxyReq, _req, _res) => {
-            proxyReq.setHeader('Referer', 'https://translate.google.com/');
-            proxyReq.setHeader('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
-          });
-        },
-      },
-    },
   },
   build: {
     outDir: 'dist',
