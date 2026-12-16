@@ -19,6 +19,10 @@ import {
   Flame,
   Play,
   RefreshCw,
+  Award,
+  GraduationCap,
+  Heart,
+  Quote,
 } from "lucide-react";
 
 const DAILY_PHRASES = [
@@ -390,6 +394,124 @@ export default function HomePage() {
                 </Link>
               );
             })}
+          </div>
+        </section>
+
+        {/* ===== ABOUT THE AUTHOR — CHAU VA DÚT ===== */}
+        <section id="tac-gia" className="scroll-mt-24">
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <span className="badge badge-gold mb-2">
+                <Heart size={12} className="fill-current" /> CÂU CHUYỆN SÁNG LẬP
+              </span>
+              <h2 className="text-xl sm:text-2xl font-black tracking-tight">
+                Giới thiệu <span className="marker-highlight">tác giả</span>
+              </h2>
+            </div>
+            <span className="text-xs font-extrabold" style={{ color: "var(--jade)" }}>
+              Tâm huyết gìn giữ & lan tỏa chữ Khmer
+            </span>
+          </div>
+
+          <div className="card p-5 sm:p-7">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* Left: Author Identity & Achievements */}
+              <div
+                className="lg:col-span-4 rounded-[var(--radius-lg)] border-2 border-[var(--border)] p-5 flex flex-col justify-between gap-4"
+                style={{ background: "var(--jade-soft)" }}
+              >
+                <div className="flex items-center gap-3.5">
+                  <div
+                    className="w-16 h-16 rounded-[var(--radius-lg)] border-2 border-[var(--border)] shadow-[var(--shadow-sm)] flex flex-col items-center justify-center flex-shrink-0 font-black"
+                    style={{
+                      background: "linear-gradient(135deg, #132B52 0%, #0F6B58 100%)",
+                      color: "#F5C842",
+                    }}
+                  >
+                    <span className="text-lg leading-none">CVD</span>
+                    <span className="khmer-text text-[11px] font-bold text-[#F3F8F6]/90 mt-0.5">
+                      ខ្មែរ
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <span className="badge badge-green text-[10px] mb-1">Tác giả • Sáng lập</span>
+                    <h3 className="text-xl font-black leading-tight">Chau Va Dút</h3>
+                    <p className="text-xs font-bold mt-0.5" style={{ color: "var(--text-muted)" }}>
+                      Người dân tộc Khmer
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-2 pt-3 border-t-2 border-[var(--border-soft)]">
+                  <p className="text-[11px] font-black uppercase tracking-wider" style={{ color: "var(--jade)" }}>
+                    Thành tích học chữ Khmer tại trường chùa
+                  </p>
+                  <div className="flex items-start gap-2.5 p-2.5 rounded-[var(--radius-base)] border-2 border-[var(--border)] bg-[var(--card)]">
+                    <Award size={17} className="flex-shrink-0 mt-0.5" style={{ color: "var(--gold-dark)" }} />
+                    <div className="text-xs leading-snug">
+                      <p className="font-black">Giải Ba kỳ thi Học sinh giỏi</p>
+                      <p style={{ color: "var(--text-muted)" }}>Tại trường học chữ Khmer ở chùa</p>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-2.5 p-2.5 rounded-[var(--radius-base)] border-2 border-[var(--border)] bg-[var(--card)]">
+                    <Trophy size={17} className="flex-shrink-0 mt-0.5" style={{ color: "var(--jade)" }} />
+                    <div className="text-xs leading-snug">
+                      <p className="font-black">Hạng 3 liên tục 2 năm liền</p>
+                      <p style={{ color: "var(--text-muted)" }}>Phong độ bền bỉ & xuất sắc nhiều năm</p>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-2.5 p-2.5 rounded-[var(--radius-base)] border-2 border-[var(--border)] bg-[var(--card)]">
+                    <GraduationCap size={17} className="flex-shrink-0 mt-0.5" style={{ color: "var(--lotus)" }} />
+                    <div className="text-xs leading-snug">
+                      <p className="font-black">Đạt Hạng 4 xếp hạng trường chùa</p>
+                      <p style={{ color: "var(--text-muted)" }}>Nền tảng vững chắc về chữ viết & ngôn ngữ Khmer</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right: Author Story & Mission */}
+              <div className="lg:col-span-8 flex flex-col justify-between gap-4">
+                <div className="space-y-3 text-sm sm:text-[15px] leading-relaxed font-medium">
+                  <p>
+                    Là một người con của đồng bào{" "}
+                    <strong className="font-black">dân tộc Khmer</strong>,{" "}
+                    <strong className="font-black">Chau Va Dút</strong> lớn lên cùng tiếng chuông chùa và những buổi học chữ Khmer truyền thống dưới mái chùa quê hương — nơi bao thế hệ người Khmer gửi gắm tình yêu văn hóa, gìn giữ cội nguồn ngôn ngữ và đạo lý làm người.
+                  </p>
+                  <p>
+                    Từ sự kiên trì rèn luyện từng nét chữ và niềm say mê với tiếng mẹ đẻ, anh đã xuất sắc{" "}
+                    <strong className="font-black">
+                      đạt Giải Ba trong kỳ thi học sinh giỏi tại trường học ở chùa
+                    </strong>
+                    , đồng thời ghi dấu ấn với thành tích{" "}
+                    <strong className="font-black">Hạng 3 liên tục 2 năm liền</strong> và{" "}
+                    <strong className="font-black">Hạng 4</strong> trong các kỳ thi xếp hạng chữ Khmer.
+                  </p>
+                  <p style={{ color: "var(--text-muted)" }}>
+                    Thấu hiểu rằng tiếng Khmer có hệ thống phụ âm giọng thanh – giọng trầm cùng ký tự chân không hề dễ với người tự học,{" "}
+                    <strong className="font-black" style={{ color: "var(--text)" }}>
+                      KH Learn
+                    </strong>{" "}
+                    ra đời từ tâm huyết muốn mang những kiến thức chắt lọc từ mái trường chùa đến gần hơn với mọi người — biến việc học tiếng Khmer trở nên trực quan, bài bản, sinh động và hoàn toàn miễn phí cho cả con em đồng bào Khmer lẫn những ai yêu mến văn hóa Khmer.
+                  </p>
+                </div>
+
+                <div
+                  className="rounded-[var(--radius-base)] border-2 border-[var(--border)] p-4 flex items-start gap-3"
+                  style={{ background: "var(--warning-soft)" }}
+                >
+                  <Quote size={20} className="flex-shrink-0 mt-0.5" style={{ color: "var(--gold-dark)" }} />
+                  <div>
+                    <p className="text-xs sm:text-sm font-extrabold italic leading-relaxed">
+                      “Mỗi con chữ Khmer là một nhịp cầu nối với cội nguồn và văn hóa. Học chậm mà chắc, mỗi ngày một chút — ai cũng có thể đọc hiểu và thêm yêu tiếng Khmer.”
+                    </p>
+                    <p className="text-xs font-black mt-1.5" style={{ color: "var(--jade)" }}>
+                      — Chau Va Dút • <span className="khmer-text font-bold">រក្សាអក្សរខ្មែរ រក្សាវប្បធម៌ខ្មែរ</span>
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
       </div>

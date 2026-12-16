@@ -357,12 +357,17 @@ export function AppFooter() {
           </div>
 
           <div>
-            <p className="font-black text-xs uppercase tracking-wider mb-2.5">Trải nghiệm nhanh</p>
+            <p className="font-black text-xs uppercase tracking-wider mb-2.5">Tác giả & Sáng lập</p>
             <p className="text-xs leading-relaxed mb-3" style={{ color: "var(--text-muted)" }}>
-              Hỗ trợ học mượt trên điện thoại, máy tính bảng và máy tính bàn.
+              Xây dựng bởi <strong className="font-black text-[var(--text)]">Chau Va Dút</strong> (người dân tộc Khmer) với tâm huyết lan tỏa tiếng & chữ viết Khmer miễn phí.
             </p>
-            <div className="inline-flex items-center gap-1.5 badge badge-green">
-              <Sparkles size={12} /> 100% Miễn phí
+            <div className="flex flex-wrap items-center gap-2">
+              <a href="/#tac-gia" className="inline-flex items-center gap-1.5 badge badge-gold hover:underline">
+                Về tác giả →
+              </a>
+              <span className="inline-flex items-center gap-1 badge badge-green">
+                <Sparkles size={11} /> Miễn phí
+              </span>
             </div>
           </div>
         </div>
@@ -371,7 +376,7 @@ export function AppFooter() {
           className="mt-6 pt-4 border-t border-[var(--border-soft)] flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-semibold"
           style={{ color: "var(--text-muted)" }}
         >
-          <span>© 2026 KH Learn — Học tiếng Khmer mỗi ngày</span>
+          <span>© 2026 KH Learn — Sáng lập bởi Chau Va Dút</span>
           <span className="khmer-text text-sm">សួស្ដី • Chúc bạn học tốt!</span>
         </div>
       </div>
