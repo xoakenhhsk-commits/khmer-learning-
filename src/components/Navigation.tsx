@@ -1,6 +1,7 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useState, useEffect, ReactNode } from "react";
 import { useStore, UIFont, FontScale } from "@/store/useStore";
+import { SupportModal } from "@/components/SupportModal";
 import { cn, formatXP, playTTS } from "@/lib/utils";
 import {
   Home,
@@ -22,6 +23,7 @@ import {
   LogOut,
   Sparkles,
   Check,
+  Crown,
 } from "lucide-react";
 import toast from "react-hot-toast";
 
@@ -401,6 +403,7 @@ export function AppShell({
   const { user, theme, toggleTheme } = useStore();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
 
   useEffect(() => {
     setDrawerOpen(false);
@@ -632,6 +635,16 @@ export function AppShell({
               </Link>
 
               <button
+                onClick={() => setSupportOpen(true)}
+                aria-label="Ủng hộ / Thành viên Ưu tú"
+                className="inline-flex items-center gap-1.5 h-9 sm:h-10 px-2.5 sm:px-3 rounded-[var(--radius-base)] border-2 border-[var(--border)] shadow-[var(--shadow-sm)] font-extrabold text-xs hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none transition-all flex-shrink-0"
+                style={{ background: "var(--main-hi)", color: "#0F1F38" }}
+              >
+                <Crown size={15} />
+                <span className="hidden sm:inline">Ủng hộ</span>
+              </button>
+
+              <button
                 onClick={toggleTheme}
                 aria-label="Đổi chế độ sáng/tối"
                 className="hidden sm:flex w-9 h-9 rounded-[var(--radius-base)] border-2 border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-sm)] items-center justify-center hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none transition-all"
@@ -648,6 +661,9 @@ export function AppShell({
                     {user.name.charAt(0).toUpperCase()}
                   </span>
                   <span className="hidden sm:inline max-w-[100px] truncate">{user.name}</span>
+                  {user.isElite && (
+                    <Crown size={14} className="flex-shrink-0" style={{ color: "var(--gold-dark)" }} />
+                  )}
                 </Link>
               ) : (
                 <Link
@@ -696,6 +712,7 @@ export function AppShell({
       )}
 
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <SupportModal open={supportOpen} onClose={() => setSupportOpen(false)} />
     </div>
   );
 }

@@ -1,7 +1,8 @@
 "use client";
 import { AppShell } from "@/components/Navigation";
+import { SupportModal } from "@/components/SupportModal";
 import { motion } from "framer-motion";
-import { Trophy, Medal, Flame, Loader2 } from "lucide-react";
+import { Trophy, Medal, Flame, Loader2, Crown } from "lucide-react";
 import { formatXP } from "@/lib/utils";
 import { useStore } from "@/store/useStore";
 import { useState, useEffect } from "react";
@@ -19,6 +20,7 @@ export default function LeaderboardPage() {
   const { user: currentUser } = useStore();
   const [leaderboard, setLeaderboard] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [supportOpen, setSupportOpen] = useState(false);
 
   useEffect(() => {
     async function fetchLeaderboard() {
@@ -37,9 +39,13 @@ export default function LeaderboardPage() {
   const mergedList = (() => {
     if (!currentUser) return leaderboard;
     const exists = leaderboard.some((u) => u.id === currentUser.id);
-    const list = exists ? leaderboard : [...leaderboard, currentUser];
+    const list = exists
+      ? leaderboard.map((u) => (u.id === currentUser.id ? { ...u, ...currentUser } : u))
+      : [...leaderboard, currentUser];
     return [...list].sort((a, b) => (b.xp || 0) - (a.xp || 0));
   })();
+
+  const eliteMembers = mergedList.filter((u) => u.isElite);
 
   return (
     <AppShell pageTitle="Bảng xếp hạng">
@@ -58,6 +64,54 @@ export default function LeaderboardPage() {
             Tích lũy XP qua mỗi bài học & quiz để vươn lên top đầu cộng đồng KH Learn
           </p>
         </div>
+
+        {/* ===== THÀNH VIÊN ƯU TÚ HONOR WALL ===== */}
+        <div className="card p-5" style={{ background: "var(--warning-soft)" }}>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+            <div className="flex items-center gap-2.5">
+              <span
+                className="w-10 h-10 rounded-[var(--radius-base)] border-2 border-[var(--border)] flex items-center justify-center flex-shrink-0"
+                style={{ background: "var(--main-hi)", color: "#0F1F38" }}
+              >
+                <Crown size={20} />
+              </span>
+              <div>
+                <h2 className="font-black text-base sm:text-lg leading-tight">
+                  Thành viên Ưu tú
+                </h2>
+                <p className="text-xs font-semibold" style={{ color: "var(--text-muted)" }}>
+                  Vinh danh những học viên đồng hành & ủng hộ duy trì KH Learn miễn phí
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={() => setSupportOpen(true)}
+              className="btn-gold text-xs sm:text-sm py-2 px-3.5 min-h-[38px] flex-shrink-0"
+            >
+              <Crown size={15} /> Tham gia Ưu tú
+            </button>
+          </div>
+
+          {eliteMembers.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {eliteMembers.map((m) => (
+                <div
+                  key={m.id}
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[var(--radius-base)] border-2 border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-sm)] text-xs font-black"
+                >
+                  <Crown size={14} style={{ color: "var(--gold-dark)" }} />
+                  <span>{m.name}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs font-bold" style={{ color: "var(--text-muted)" }}>
+              Hãy là người đầu tiên góp mặt trên Bảng vàng Thành viên Ưu tú!
+            </p>
+          )}
+        </div>
+
+        <SupportModal open={supportOpen} onClose={() => setSupportOpen(false)} />
 
         {loading ? (
           <div className="flex flex-col items-center justify-center py-16 gap-3">
@@ -104,8 +158,13 @@ export default function LeaderboardPage() {
                   </div>
 
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <h3 className="font-black text-sm sm:text-base truncate">{u.name}</h3>
+                      {u.isElite && (
+                        <span className="badge badge-gold text-[10px]">
+                          <Crown size={11} /> Ưu tú
+                        </span>
+                      )}
                       {isCurrentUser && <span className="badge badge-green text-[10px]">Bạn</span>}
                     </div>
                     <p className="text-xs font-bold flex items-center gap-1 mt-0.5" style={{ color: "var(--text-muted)" }}>

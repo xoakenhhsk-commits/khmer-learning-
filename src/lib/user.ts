@@ -30,6 +30,9 @@ export async function syncUserProfile(user: User) {
         level: data.level || user.level,
         streakDays: data.streakDays || user.streakDays,
         completedLessons: data.completedLessons || [],
+        isElite: Boolean(data.isElite || user.isElite),
+        eliteSince: data.eliteSince || user.eliteSince,
+        totalDonated: data.totalDonated || user.totalDonated || 0,
       };
     } else {
       const newUser = {

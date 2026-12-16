@@ -12,6 +12,17 @@ const VOICE_MAP: Record<string, string> = {
 
 const devAudioCache = new Map<string, Buffer>();
 const warmDevClients = new Map<string, MsEdgeTTS>();
+const localSepayPayments = new Map<
+  string,
+  {
+    code: string;
+    status: string;
+    amount: number;
+    gateway: string;
+    paidAt: string;
+    thankYouMessage: string;
+  }
+>();
 
 async function getWarmDevClient(voiceKey: string): Promise<MsEdgeTTS> {
   const voice = VOICE_MAP[voiceKey] || VOICE_MAP.female;
@@ -66,6 +77,50 @@ export default defineConfig({
         getWarmDevClient('female').catch(() => {});
 
         server.middlewares.use(async (req, res, next) => {
+          // Local SePay Webhook simulator (works 100% offline/local without ngrok!)
+          if (req.url?.startsWith('/api/sepay-webhook') && req.method === 'POST') {
+            let body = '';
+            req.on('data', chunk => { body += chunk.toString(); });
+            req.on('end', () => {
+              try {
+                const payload = JSON.parse(body || '{}');
+                const raw = [payload.code, payload.content, payload.description]
+                  .filter(Boolean)
+                  .join(' ')
+                  .toUpperCase();
+                const match = raw.match(/KHL[A-Z0-9]{4,12}/);
+                const code = match ? match[0] : '';
+                const amount = Number(payload.transferAmount || 0);
+                const thankYouMessage = 'Cảm ơn bạn rất nhiều, chúc bạn 1 ngày tốt lành';
+                if (code && amount > 0) {
+                  localSepayPayments.set(code, {
+                    code,
+                    status: 'paid',
+                    amount,
+                    gateway: String(payload.gateway || 'SePay Local Test'),
+                    paidAt: new Date().toISOString(),
+                    thankYouMessage,
+                  });
+                }
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ success: true, paymentCode: code, amount, message: thankYouMessage }));
+              } catch (err: any) {
+                res.statusCode = 400;
+                res.end(JSON.stringify({ success: false, error: err?.message || 'Invalid JSON' }));
+              }
+            });
+            return;
+          }
+
+          if (req.url?.startsWith('/api/sepay-status') && req.method === 'GET') {
+            const url = new URL(req.url, 'http://localhost');
+            const code = (url.searchParams.get('code') || '').toUpperCase();
+            const record = localSepayPayments.get(code) || null;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ paid: Boolean(record), record }));
+            return;
+          }
+
           if (req.url?.startsWith('/api/tts') && req.method === 'GET') {
             try {
               const url = new URL(req.url, 'http://localhost');

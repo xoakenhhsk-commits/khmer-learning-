@@ -2,6 +2,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { Link, useNavigate } from "react-router-dom";
 import { AppShell } from "@/components/Navigation";
+import { SupportModal } from "@/components/SupportModal";
 import { useStore } from "@/store/useStore";
 import { useKhmerContent } from "@/lib/content";
 import { playTTS, formatXP } from "@/lib/utils";
@@ -23,6 +24,7 @@ import {
   GraduationCap,
   Heart,
   Quote,
+  Crown,
 } from "lucide-react";
 
 const DAILY_PHRASES = [
@@ -58,6 +60,7 @@ export default function HomePage() {
   const navigate = useNavigate();
   const [phraseIdx, setPhraseIdx] = useState(0);
   const [speakingSample, setSpeakingSample] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
 
   const phrase = DAILY_PHRASES[phraseIdx];
 
@@ -510,11 +513,25 @@ export default function HomePage() {
                     </p>
                   </div>
                 </div>
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
+                  <p className="text-xs font-bold" style={{ color: "var(--text-muted)" }}>
+                    Ủng hộ duy trì KH Learn miễn phí & nhận ngay huy hiệu <strong style={{ color: "var(--text)" }}>👑 Thành viên Ưu tú</strong> tự động qua SePay.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setSupportOpen(true)}
+                    className="btn-gold text-xs sm:text-sm flex-shrink-0"
+                  >
+                    <Crown size={16} /> Ủng hộ tác giả (Donate)
+                  </button>
+                </div>
               </div>
             </div>
           </div>
         </section>
       </div>
+      <SupportModal open={supportOpen} onClose={() => setSupportOpen(false)} />
     </AppShell>
   );
 }

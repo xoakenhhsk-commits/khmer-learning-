@@ -1,8 +1,11 @@
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AppShell } from "@/components/Navigation";
+import { SupportModal } from "@/components/SupportModal";
 import { useStore } from "@/store/useStore";
 import { ACHIEVEMENTS } from "@/lib/data";
 import { getLevelFromXP, getProgressPercent, formatXP } from "@/lib/utils";
+import { THANK_YOU_MESSAGE } from "@/lib/sepay";
 import {
   LogOut,
   LogIn,
@@ -12,11 +15,14 @@ import {
   Trophy,
   BookOpen,
   Heart,
+  Crown,
+  Sparkles,
 } from "lucide-react";
 import toast from "react-hot-toast";
 
 export default function ProfilePage() {
   const { user, hearts, completedLessons, logout } = useStore();
+  const [supportOpen, setSupportOpen] = useState(false);
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -99,7 +105,14 @@ export default function ProfilePage() {
             <div className="flex-1 text-center sm:text-left min-w-0">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                  <h1 className="text-2xl font-black truncate">{user.name}</h1>
+                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                    <h1 className="text-2xl font-black truncate">{user.name}</h1>
+                    {user.isElite && (
+                      <span className="badge badge-gold text-xs">
+                        <Crown size={13} /> Thành viên Ưu tú
+                      </span>
+                    )}
+                  </div>
                   <p className="text-xs sm:text-sm font-medium" style={{ color: "var(--text-muted)" }}>
                     {user.email}
                   </p>
@@ -126,6 +139,64 @@ export default function ProfilePage() {
             </div>
           </div>
         </div>
+
+        {/* ===== THÀNH VIÊN ƯU TÚ (SEPAY AUTO-PAYMENT) ===== */}
+        <div
+          className="card p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+          style={{
+            background: user.isElite ? "var(--warning-soft)" : "var(--jade-soft)",
+          }}
+        >
+          <div className="flex items-start gap-3.5">
+            <div
+              className="w-12 h-12 rounded-[var(--radius-base)] border-2 border-[var(--border)] shadow-[var(--shadow-sm)] flex items-center justify-center flex-shrink-0"
+              style={{
+                background: user.isElite ? "var(--main-hi)" : "var(--card)",
+                color: "#0F1F38",
+              }}
+            >
+              <Crown size={24} />
+            </div>
+            <div>
+              {user.isElite ? (
+                <>
+                  <span className="badge badge-gold text-[10px] mb-1">
+                    <Sparkles size={11} /> THÀNH VIÊN ƯU TÚ
+                  </span>
+                  <h2 className="font-black text-base sm:text-lg leading-snug">
+                    {THANK_YOU_MESSAGE}
+                  </h2>
+                  <p className="text-xs font-medium mt-0.5" style={{ color: "var(--text-muted)" }}>
+                    Tài khoản của bạn đã được vinh danh trong mục Thành viên Ưu tú của KH Learn
+                    {user.totalDonated ? ` • Đã ủng hộ ${user.totalDonated.toLocaleString("vi-VN")}đ` : ""}.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <span className="badge badge-green text-[10px] mb-1">
+                    ỦNG HỘ TỰ ĐỘNG QUA SEPAY
+                  </span>
+                  <h2 className="font-black text-base sm:text-lg leading-snug">
+                    Trở thành Thành viên Ưu tú
+                  </h2>
+                  <p className="text-xs font-medium mt-0.5" style={{ color: "var(--text-muted)" }}>
+                    Ủng hộ tùy tâm duy trì KH Learn miễn phí — hệ thống tự động xác nhận sau 2–5 giây và gắn huy hiệu 👑 Thành viên Ưu tú.
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
+
+          <button
+            onClick={() => setSupportOpen(true)}
+            className="btn-gold w-full sm:w-auto flex-shrink-0 text-xs sm:text-sm"
+          >
+            <Crown size={16} />
+            {user.isElite ? "Ủng hộ thêm" : "Ủng hộ ngay (VietQR)"}
+          </button>
+        </div>
+
+        <SupportModal open={supportOpen} onClose={() => setSupportOpen(false)} />
 
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {stats.map((s) => {

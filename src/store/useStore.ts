@@ -11,6 +11,9 @@ export interface User {
   streakDays: number;
   hearts: number;
   role: "USER" | "ADMIN";
+  isElite?: boolean;
+  eliteSince?: string;
+  totalDonated?: number;
 }
 
 export type UIFont = "be-vietnam" | "itim" | "nunito";
@@ -48,6 +51,7 @@ interface AppState {
   setTTSVoice: (voice: TTSVoice) => void;
   setTTSRate: (rate: TTSRate) => void;
   setDeviceOS: (os: "auto" | "ios" | "android" | "desktop") => void;
+  setUserElite: (amount?: number) => void;
   logout: () => void;
 }
 
@@ -98,6 +102,17 @@ export const useStore = create<AppState>()(
       setTTSVoice: (ttsVoice) => set({ ttsVoice }),
       setTTSRate: (ttsRate) => set({ ttsRate }),
       setDeviceOS: (os) => set({ deviceOS: os }),
+      setUserElite: (amount = 0) =>
+        set((state) => ({
+          user: state.user
+            ? {
+                ...state.user,
+                isElite: true,
+                eliteSince: state.user.eliteSince || new Date().toISOString(),
+                totalDonated: (state.user.totalDonated || 0) + amount,
+              }
+            : null,
+        })),
       logout: () =>
         set({
           user: null,
