@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Link, useNavigate } from "react-router-dom";
 import { useStore, User } from "@/store/useStore";
-import { Eye, EyeOff, Mail, Lock, User as UserIcon, ArrowLeft, Loader2 } from "lucide-react";
+import { Eye, EyeOff, Mail, Lock, User as UserIcon, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { syncUserProfile } from "@/lib/user";
 
@@ -10,8 +10,14 @@ export default function RegisterPage() {
   const [form, setForm] = useState({ name: "", email: "", password: "" });
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
-  const { setUser } = useStore();
+  const { user, setUser } = useStore();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (user && user.id !== "demo-1") {
+      navigate("/", { replace: true });
+    }
+  }, [user, navigate]);
 
   const handleAuthSuccess = async (firebaseUser: any, displayName?: string) => {
     const userData: User = {
@@ -82,13 +88,6 @@ export default function RegisterPage() {
         animate={{ scale: 1, opacity: 1 }}
         className="w-full max-w-md space-y-4"
       >
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-base)] border-2 border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-sm)] text-xs sm:text-sm font-extrabold"
-        >
-          <ArrowLeft size={15} /> Quay lại trang chủ
-        </Link>
-
         <div className="card p-6 sm:p-8">
           <div className="text-center mb-6">
             <img

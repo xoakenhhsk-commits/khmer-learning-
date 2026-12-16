@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import HomePage from './app/page';
 import LoginPage from './app/login/page';
 import RegisterPage from './app/register/page';
@@ -16,7 +16,25 @@ import StoriesPage from './app/stories/page';
 import StoryDetailPage from './app/stories/[id]/page';
 import { DevicePrompt } from './components/DevicePrompt';
 import { useStore } from './store/useStore';
-import { useEffect } from 'react';
+import { useEffect, ReactNode } from 'react';
+
+function RequireAuth({ children }: { children: ReactNode }) {
+  const user = useStore((state) => state.user);
+  const logout = useStore((state) => state.logout);
+  const location = useLocation();
+
+  useEffect(() => {
+    if (user && user.id === 'demo-1') {
+      logout();
+    }
+  }, [user, logout]);
+
+  if (!user || user.id === 'demo-1') {
+    return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+  }
+
+  return <>{children}</>;
+}
 
 function App() {
   const deviceOS = useStore((state) => state.deviceOS);
@@ -31,22 +49,25 @@ function App() {
   return (
     <Router>
       <Routes>
-        <Route path="/" element={<HomePage />} />
+        {/* Public Auth & Admin routes */}
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
-        <Route path="/learn" element={<LearnPage />} />
-        <Route path="/vocabulary" element={<VocabularyPage />} />
-        <Route path="/alphabet" element={<AlphabetPage />} />
-        <Route path="/leaderboard" element={<LeaderboardPage />} />
-        <Route path="/stats" element={<StatsPage />} />
-        <Route path="/profile" element={<ProfilePage />} />
-        <Route path="/lessons" element={<LessonsPage />} />
-        <Route path="/lessons/:id" element={<LessonPage />} />
-        <Route path="/stories" element={<StoriesPage />} />
-        <Route path="/stories/:id" element={<StoryDetailPage />} />
         <Route path="/admin" element={<AdminLoginPage />} />
         <Route path="/admin/dashboard" element={<AdminDashboard />} />
-        <Route path="*" element={<div>Page Not Found</div>} />
+
+        {/* Protected Web App routes (must log in) */}
+        <Route path="/" element={<RequireAuth><HomePage /></RequireAuth>} />
+        <Route path="/learn" element={<RequireAuth><LearnPage /></RequireAuth>} />
+        <Route path="/vocabulary" element={<RequireAuth><VocabularyPage /></RequireAuth>} />
+        <Route path="/alphabet" element={<RequireAuth><AlphabetPage /></RequireAuth>} />
+        <Route path="/leaderboard" element={<RequireAuth><LeaderboardPage /></RequireAuth>} />
+        <Route path="/stats" element={<RequireAuth><StatsPage /></RequireAuth>} />
+        <Route path="/profile" element={<RequireAuth><ProfilePage /></RequireAuth>} />
+        <Route path="/lessons" element={<RequireAuth><LessonsPage /></RequireAuth>} />
+        <Route path="/lessons/:id" element={<RequireAuth><LessonPage /></RequireAuth>} />
+        <Route path="/stories" element={<RequireAuth><StoriesPage /></RequireAuth>} />
+        <Route path="/stories/:id" element={<RequireAuth><StoryDetailPage /></RequireAuth>} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <DevicePrompt />
     </Router>

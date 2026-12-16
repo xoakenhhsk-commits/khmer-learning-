@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useStore, User } from "@/store/useStore";
-import { Eye, EyeOff, Mail, Lock, ArrowLeft, Loader2 } from "lucide-react";
+import { Eye, EyeOff, Mail, Lock, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { syncUserProfile } from "@/lib/user";
 
@@ -10,8 +10,16 @@ export default function LoginPage() {
   const [form, setForm] = useState({ email: "", password: "" });
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
-  const { setUser } = useStore();
+  const { user, setUser } = useStore();
   const navigate = useNavigate();
+  const location = useLocation();
+  const redirectTo = (location.state as any)?.from || "/";
+
+  useEffect(() => {
+    if (user && user.id !== "demo-1") {
+      navigate(redirectTo, { replace: true });
+    }
+  }, [user, navigate, redirectTo]);
 
   const handleAuthSuccess = async (firebaseUser: any) => {
     const userData: User = {
@@ -42,7 +50,7 @@ export default function LoginPage() {
       const userCredential = await signInWithEmailAndPassword(auth, form.email, form.password);
       await handleAuthSuccess(userCredential.user);
       toast.success("Chào mừng trở lại!");
-      navigate("/");
+      navigate(redirectTo, { replace: true });
     } catch (err: any) {
       toast.error("Lỗi đăng nhập: " + err.message);
     } finally {
@@ -61,7 +69,7 @@ export default function LoginPage() {
       const result = await signInWithPopup(auth, googleProvider);
       await handleAuthSuccess(result.user);
       toast.success("Đăng nhập Google thành công!");
-      navigate("/");
+      navigate(redirectTo, { replace: true });
     } catch (e: any) {
       toast.error("Lỗi đăng nhập Google: " + e.message);
     } finally {
@@ -76,13 +84,6 @@ export default function LoginPage() {
         animate={{ scale: 1, opacity: 1 }}
         className="w-full max-w-md space-y-4"
       >
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-base)] border-2 border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-sm)] text-xs sm:text-sm font-extrabold"
-        >
-          <ArrowLeft size={15} /> Quay lại trang chủ
-        </Link>
-
         <div className="card p-6 sm:p-8">
           <div className="text-center mb-6">
             <img
