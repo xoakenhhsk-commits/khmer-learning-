@@ -24,6 +24,7 @@ import {
   Sparkles,
   Check,
   Crown,
+  Gamepad2,
 } from "lucide-react";
 import toast from "react-hot-toast";
 
@@ -33,6 +34,7 @@ export const navItems = [
   { href: "/alphabet", matchPaths: ["/alphabet"], icon: Type, label: "Chữ cái", shortLabel: "Chữ cái" },
   { href: "/vocabulary", matchPaths: ["/vocabulary"], icon: Library, label: "Từ điển", shortLabel: "Từ điển" },
   { href: "/stories", matchPaths: ["/stories"], icon: BookMarked, label: "Truyện", shortLabel: "Truyện" },
+  { href: "/game", matchPaths: ["/game"], icon: Gamepad2, label: "Đấu trường", shortLabel: "Game 2D" },
   { href: "/leaderboard", matchPaths: ["/leaderboard"], icon: Trophy, label: "Xếp hạng", shortLabel: "Xếp hạng" },
   { href: "/stats", matchPaths: ["/stats"], icon: BarChart2, label: "Thống kê", shortLabel: "Thống kê" },
   { href: "/profile", matchPaths: ["/profile"], icon: UserIcon, label: "Hồ sơ", shortLabel: "Hồ sơ" },

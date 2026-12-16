@@ -14,6 +14,7 @@ import LessonsPage from './app/lessons/page';
 import LessonPage from './app/lessons/[id]/page';
 import StoriesPage from './app/stories/page';
 import StoryDetailPage from './app/stories/[id]/page';
+import OnlineGamePage from './app/game/page';
 import { DevicePrompt } from './components/DevicePrompt';
 import { useStore } from './store/useStore';
 import { useEffect, ReactNode } from 'react';
@@ -67,6 +68,7 @@ function App() {
         <Route path="/lessons/:id" element={<RequireAuth><LessonPage /></RequireAuth>} />
         <Route path="/stories" element={<RequireAuth><StoriesPage /></RequireAuth>} />
         <Route path="/stories/:id" element={<RequireAuth><StoryDetailPage /></RequireAuth>} />
+        <Route path="/game" element={<RequireAuth><OnlineGamePage /></RequireAuth>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <DevicePrompt />

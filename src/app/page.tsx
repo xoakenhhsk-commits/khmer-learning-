@@ -25,6 +25,7 @@ import {
   Heart,
   Quote,
   Crown,
+  Gamepad2,
 } from "lucide-react";
 
 const DAILY_PHRASES = [
@@ -153,6 +154,9 @@ export default function HomePage() {
               </Link>
               <Link to="/alphabet" className="btn-secondary text-sm sm:text-base">
                 <Type size={17} /> Học bảng chữ cái
+              </Link>
+              <Link to="/game" className="btn-gold text-sm sm:text-base">
+                <Gamepad2 size={17} /> Đấu trường 2D
               </Link>
             </div>
           </motion.div>
